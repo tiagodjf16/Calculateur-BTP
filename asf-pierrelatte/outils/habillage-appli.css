@@ -1488,3 +1488,31 @@ body.sur-joueur:not(.sur-espace):not(.sur-portail):not(.sur-connexion){padding-b
 .ac-grp{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;border:1px dashed var(--f-line-2);border-radius:14px}
 .ac-ou{font:600 13px var(--f-ui);color:var(--f-txt-3)}
 .ac-note-sous{display:block;margin-top:4px;font-weight:500;color:var(--f-txt-2)}
+/* « Mes joueurs » d'une équipe de la catégorie (Effectifs) et choix de l'équipe (Entraînements) */
+.ac-vues{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
+.ac-vue{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:20px;border:1px solid var(--f-line-2);background:transparent;color:var(--f-txt-2);
+  font:700 14.5px var(--f-ui);cursor:pointer}
+.ac-vue span{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:var(--f-panel-3);color:var(--f-txt);font:700 12px var(--f-ui)}
+.ac-vue.on{background:var(--f-boite);border-color:var(--f-boite);color:var(--f-boite-txt)}
+.ac-vue.on span{background:var(--f-red);color:#fff}
+.ac-roster{display:grid;gap:10px;font-family:var(--f-ui)}
+.ac-roster-txt,.ac-roster-vide{margin:0;font:400 14.5px/1.45 var(--f-ui);color:var(--f-txt-2)}
+.ac-roster-vide{color:var(--f-gold);font-weight:600}
+.ac-roster-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.ac-roster-j{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--f-rayon);background:var(--f-panel)}
+.ac-roster-j b{flex:1;min-width:0;font:600 15px var(--f-ui);color:var(--f-txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-av{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--f-panel-3);color:var(--f-txt);font:700 14px var(--f-titre);letter-spacing:.03em}
+.ac-retirer{flex:none;min-height:34px;padding:4px 10px;border-radius:4px;border:1px solid rgba(208,46,38,.6);background:transparent;color:var(--pj-rouge,#FF6B63);font:600 13px var(--f-ui);cursor:pointer}
+.ac-roster-ajout{background:var(--f-panel);border-radius:var(--f-rayon);padding:10px 12px}
+.ac-roster-ajout > summary{cursor:pointer;font:700 15px var(--f-ui);color:var(--f-txt);padding:4px 0}
+.ac-roster-ajout .eff-cherche{margin:10px 0}
+.ac-roster-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:420px;overflow:auto}
+.ac-choix{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-radius:4px;background:var(--f-panel-3);cursor:pointer;font:500 14.5px var(--f-ui);color:var(--f-txt)}
+.ac-choix[hidden]{display:none}
+.ac-choix input{width:18px;height:18px;accent-color:#16A34A;flex:none}
+.ac-choix span{flex:1;min-width:0}
+.ac-choix small{font:600 12px var(--f-ui);color:var(--f-gold)}
+.ac-roster-ajout .btns{margin-top:10px}
+.ac-sous-info{margin:0 0 12px;font:400 14.5px/1.45 var(--f-ui);color:var(--f-txt-2)}
+.ac-lien{background:none;border:0;padding:0;color:var(--f-blue-300);font:600 14.5px var(--f-ui);text-decoration:underline;cursor:pointer}
+.ac-cj-t{flex-basis:100%;margin:8px 0 4px;font:700 13px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--f-gold)}

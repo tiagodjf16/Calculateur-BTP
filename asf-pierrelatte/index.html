@@ -22,7 +22,7 @@
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#030E1C">
 <meta name="color-scheme" content="dark light">
-<meta name="asf-version" content="752cece0d1c7">
+<meta name="asf-version" content="6adecb4cfeda">
 <meta name="asf-version-date" content="2026-11-30">
 <script>if(/SamsungBrowser\//.test(navigator.userAgent))document.documentElement.classList.add("samsung")</script>
 <meta name="mobile-web-app-capable" content="yes">
@@ -3668,6 +3668,34 @@ body.sur-joueur:not(.sur-espace):not(.sur-portail):not(.sur-connexion){padding-b
 .ac-grp{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px;border:1px dashed var(--f-line-2);border-radius:14px}
 .ac-ou{font:600 13px var(--f-ui);color:var(--f-txt-3)}
 .ac-note-sous{display:block;margin-top:4px;font-weight:500;color:var(--f-txt-2)}
+/* « Mes joueurs » d'une équipe de la catégorie (Effectifs) et choix de l'équipe (Entraînements) */
+.ac-vues{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
+.ac-vue{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:20px;border:1px solid var(--f-line-2);background:transparent;color:var(--f-txt-2);
+  font:700 14.5px var(--f-ui);cursor:pointer}
+.ac-vue span{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:var(--f-panel-3);color:var(--f-txt);font:700 12px var(--f-ui)}
+.ac-vue.on{background:var(--f-boite);border-color:var(--f-boite);color:var(--f-boite-txt)}
+.ac-vue.on span{background:var(--f-red);color:#fff}
+.ac-roster{display:grid;gap:10px;font-family:var(--f-ui)}
+.ac-roster-txt,.ac-roster-vide{margin:0;font:400 14.5px/1.45 var(--f-ui);color:var(--f-txt-2)}
+.ac-roster-vide{color:var(--f-gold);font-weight:600}
+.ac-roster-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.ac-roster-j{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--f-rayon);background:var(--f-panel)}
+.ac-roster-j b{flex:1;min-width:0;font:600 15px var(--f-ui);color:var(--f-txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-av{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--f-panel-3);color:var(--f-txt);font:700 14px var(--f-titre);letter-spacing:.03em}
+.ac-retirer{flex:none;min-height:34px;padding:4px 10px;border-radius:4px;border:1px solid rgba(208,46,38,.6);background:transparent;color:var(--pj-rouge,#FF6B63);font:600 13px var(--f-ui);cursor:pointer}
+.ac-roster-ajout{background:var(--f-panel);border-radius:var(--f-rayon);padding:10px 12px}
+.ac-roster-ajout > summary{cursor:pointer;font:700 15px var(--f-ui);color:var(--f-txt);padding:4px 0}
+.ac-roster-ajout .eff-cherche{margin:10px 0}
+.ac-roster-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:420px;overflow:auto}
+.ac-choix{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-radius:4px;background:var(--f-panel-3);cursor:pointer;font:500 14.5px var(--f-ui);color:var(--f-txt)}
+.ac-choix[hidden]{display:none}
+.ac-choix input{width:18px;height:18px;accent-color:#16A34A;flex:none}
+.ac-choix span{flex:1;min-width:0}
+.ac-choix small{font:600 12px var(--f-ui);color:var(--f-gold)}
+.ac-roster-ajout .btns{margin-top:10px}
+.ac-sous-info{margin:0 0 12px;font:400 14.5px/1.45 var(--f-ui);color:var(--f-txt-2)}
+.ac-lien{background:none;border:0;padding:0;color:var(--f-blue-300);font:600 14.5px var(--f-ui);text-decoration:underline;cursor:pointer}
+.ac-cj-t{flex-basis:100%;margin:8px 0 4px;font:700 13px var(--f-ui);text-transform:uppercase;letter-spacing:.06em;color:var(--f-gold)}
 </style>
 <script>window.ASFP_API = "/api";</script>
 </head>
@@ -6965,12 +6993,12 @@ function panCom(){
 
 /* ---- Entraînements et présences ---- */
 function panEntrainements(){
-  const eq = S.ui.eq, cr = creneauxDe(eq), eff = effectifDe(eq), n = eff.length;
+  const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), cr = creneauxDe(eq), eff = (window.ACCES_COACH ? ACCES_COACH.joueursDe(eq) : effectifDe(eq)), n = eff.length;   // U15 · 2 : ses créneaux, ses joueurs
   const decal = S.ui.semaineEnt || 0;
   const ref = new Date(jd(lundiDe(aujourdhui()))); ref.setDate(ref.getDate() + 7 * decal);
   const lundi = iso(ref), jours = Array.from({ length: 7 }, (_, k) => { const d = new Date(ref); d.setDate(ref.getDate() + k); return iso(d); });
   const seances = seancesSemaine(eq, lundi);
-  const matchs = S.matchs.filter(m => m.equipe === eq && jours.includes(m.date));
+  const matchs = S.matchs.filter(m => (m.equipe === eq || eqDe(m) === eq) && jours.includes(m.date));
   const fin = jd(jours[6]);
   const titreSem = `Semaine du ${ref.getDate()} ${ref.getMonth() !== fin.getMonth() ? MOIS[ref.getMonth()] + " " : ""}au ${fin.getDate()} ${MOIS[fin.getMonth()]}`;
   const tauxs = seances.filter(x => x.date <= aujourdhui()).map(x => reponsesCle(x.cle).filter(r => r.reponse === "present").length / (n || 1));
@@ -6987,7 +7015,7 @@ function panEntrainements(){
         ${non.length ? `<p><b class="r">Absents :</b> ${non.map(x => esc(x.nom || "?") + (x.motif ? ` <i>(${esc(x.motif)})</i>` : "")).join(", ")}</p>` : ""}</details>` : ""}`;
   };
 
-  return `${barreEquipe(eq, [[n, "joueurs"], [cr.length, "séances / semaine"], ...(moyenne !== null ? [[moyenne + " %", "de présence", moyenne >= 70 ? "ok" : moyenne < 40 ? "bas" : ""]] : [])],
+  return `${barreEquipe(S.ui.eq, [[n, "joueurs"], [cr.length, "séances / semaine"], ...(moyenne !== null ? [[moyenne + " %", "de présence", moyenne >= 70 ? "ok" : moyenne < 40 ? "bas" : ""]] : [])],
       `<button class="btn ${S.ui.creneauxOuvert ? "bleu" : "contour"} petit" data-a="ent-creneaux">🕒 Créneaux</button>
        <button class="btn bleu petit" data-a="prevenir-ent">🔔 Prévenir les joueurs</button>`)}
     ${S.ui.creneauxOuvert || !cr.length ? `<div class="carte" style="margin-bottom:16px"><h3 style="font-size:22px;margin-bottom:8px">Créneaux hebdomadaires</h3>
@@ -9708,16 +9736,16 @@ document.addEventListener("click", async ev => {
   if (a === "rep-present") await repondreCle(b.dataset.cle, "present", "");
   if (a === "rep-absent") await repondreCle(b.dataset.cle, "absent", "");
   if (a === "add-creneau-ent"){
-    const eq = S.ui.eq, l = [...creneauxDe(eq), { jour: 1, heure: "18:00", lieu: C().stade }];
+    const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), l = [...creneauxDe(eq), { jour: 1, heure: "18:00", lieu: C().stade }];
     await ecrire(() => S.db.doc("entrainements/" + slug(eq)).set({ equipe: eq, creneaux: l }), "Créneau ajouté.");
   }
   if (a === "del-creneau-ent"){
-    const eq = S.ui.eq, i = +b.closest("[data-cr]").dataset.cr;
+    const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), i = +b.closest("[data-cr]").dataset.cr;
     const l = creneauxDe(eq).filter((_, k) => k !== i);
     await ecrire(() => S.db.doc("entrainements/" + slug(eq)).set({ equipe: eq, creneaux: l }), "Créneau retiré.");
   }
   if (a === "prevenir-ent"){
-    const eq = S.ui.eq, s = seancesSemaine(eq).filter(x => x.date >= aujourdhui())[0];
+    const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), s = seancesSemaine(eq).filter(x => x.date >= aujourdhui())[0];
     await prevenir(`Entraînement ${eq}`, s ? `Prochaine séance ${JOURS_SEM[(jd(s.date).getDay()+6)%7]} à ${hFr(s.heure)}. Merci d'indiquer ta présence.` : "Merci d'indiquer tes présences de la semaine.", "/#joueur");
     toast("Joueurs prévenus.");
   }
@@ -10146,7 +10174,7 @@ document.addEventListener("change", async ev => {
   }
   if (t.matches("[data-a='choix-eq']")){ S.ui.eq = t.value; rendrePanneau(); return; }
   if (t.matches("[data-ent]")){
-    const eq = S.ui.eq, i = +t.closest("[data-cr]").dataset.cr;
+    const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), i = +t.closest("[data-cr]").dataset.cr;
     const l = creneauxDe(eq).map((c, k) => k === i ? { ...c, [t.dataset.ent]: t.dataset.ent === "jour" ? +t.value : t.value } : c);
     await ecrire(() => S.db.doc("entrainements/" + slug(eq)).set({ equipe: eq, creneaux: l }), "Créneau enregistré.");
     return;
@@ -15532,7 +15560,7 @@ ${L} ${M} .cv-it.on .cv-pas.f{color:#DCE5FF;background:rgba(255,255,255,.16)}
     <li>Sur chaque séance et chaque match : les présents, les absents (avec leur motif) et ceux qui n'ont pas répondu. <b>« Relancer »</b> leur écrit dans le groupe de l'équipe.</li><li>Les flèches ‹ › changent de semaine.</li></ol>`;
   function rangerEntrainements(r){
     const w = envelopper(r, "ong-eq-ent");
-    const eq = S.ui.eq, cr = creneauxDe(eq);
+    const eq = (window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq), cr = creneauxDe(eq);
     const b = rangerBarre(w);
     if (b){
       const btCr = b.querySelector('[data-a="ent-creneaux"]'), btPrev = b.querySelector('[data-a="prevenir-ent"]');
@@ -25010,14 +25038,16 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
   /* ---------- espace joueur : les rendez-vous des trois prochaines semaines ---------- */
   function evenements(){
     const eq = monEq(), moi = moiNom(), a = auj(), fin = plusJ(a, 21), dans = d => !!d && d >= a && d <= fin, evs = [];
+    const sous = window.ACCES_COACH ? ACCES_COACH.sousDuJoueur(eq, moi) : "", entEq = window.ACCES_COACH ? ACCES_COACH.entDe(eq, sous) : eq;   // son équipe (U15 · 2)
+    const sonMatch = m => !sous || eqDe3(m) === sous || eqDe3(m) === m.equipe;
     if (eq){
       for (let k = 0; k < 4; k++){
-        let l = []; try { l = seancesSemaine(eq, plusJ(a, 7 * k)); } catch(e){}
+        let l = []; try { l = seancesSemaine(entEq, plusJ(a, 7 * k)); } catch(e){}
         l.forEach(s => { if (dans(s.date) && !evs.some(x => x.cles[0] === s.cle)) evs.push({ type: "ent", date: s.date, heure: s.heure, lieu: s.lieu, cles: [s.cle] }); });
       }
       // les matchs de l'équipe (ou de la catégorie : U15 R2, U15 2…) et ses plateaux, jour par jour
       const jours = new Map();
-      [...(S.matchs || []).filter(m => m && (m.equipe === eq || eqDe3(m) === eq) && !estJoue(m) && dans(m.date)),
+      [...(S.matchs || []).filter(m => m && (m.equipe === eq || eqDe3(m) === eq) && !estJoue(m) && dans(m.date) && sonMatch(m)),
        ...(S.matchsAnimation || []).filter(p => p && /^pl-/.test(String(p.id)) && (p.equipe === eq || eqDe3(p) === eq) && dans(p.date))]
         .forEach(m => { if (!jours.has(m.date)) jours.set(m.date, []); jours.get(m.date).push(m); });
       jours.forEach((ms, date) => {
@@ -25114,7 +25144,7 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
   function rendreEntrainements(){
     const z = document.getElementById("joueur"); if (!z) return;
     const eq = monEq(), evs = evenements().filter(e => e.type === "ent").map(e => ({ ...e, equipe: eq })), attente = evs.filter(e => !maReponse(e.cles));
-    let cr = []; try { cr = (creneauxDe(eq) || []).slice(); } catch(e){}
+    let cr = []; try { cr = (creneauxDe(window.ACCES_COACH ? ACCES_COACH.entDe(eq, ACCES_COACH.sousDuJoueur(eq, moiNom())) : eq) || []).slice(); } catch(e){}
     cr.sort((a, b) => (+a.jour || 0) - (+b.jour || 0) || String(a.heure || "").localeCompare(String(b.heure || "")));
     z.innerHTML = `<div class="pj">
       <div class="pj-cr"><b class="pj-cr-t">Chaque semaine</b>${cr.length
@@ -25239,7 +25269,7 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
   /* =====================================================================
      ESPACE CLUB
      ===================================================================== */
-  const effectifNoms = eq => { try { return (effectifDe(eq) || []).map(j => j && j.nom).filter(Boolean); } catch(e){ return []; } };
+  const effectifNoms = eq => { try { return ((window.ACCES_COACH ? ACCES_COACH.joueursDe(eq) : effectifDe(eq)) || []).map(j => j && j.nom).filter(Boolean); } catch(e){ return []; } };
   function blocPresences(p, o){
     const noms = (l, motif) => l.length ? l.map(x => `<span class="pr-n">${H(court(x.nom))}${motif && x.r && x.r.motif ? ` <i>${H(x.r.motif.toLowerCase())}</i>` : ""}</span>`).join("") : `<span class="pr-vide">personne</span>`;
     const relance = p.sans.length ? `<button type="button" class="btn bleu petit" data-pr-relancer="${H(o.eq)}" data-pr-quoi="${H(o.quoi)}" data-pr-noms="${H(JSON.stringify(p.sans.map(x => court(x.nom))))}">📣 ${p.sans.length > 1 ? `Relancer les ${p.sans.length} sans réponse` : `Relancer ${H(court(p.sans[0].nom))}`}</button>` : "";
@@ -25256,8 +25286,8 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
   const quand = (d, h) => `${jourTxt(d)}${h ? " à " + hTxt(h) : ""}`;
   const quoiMatch = m => estPlateau(m) ? `le plateau${m.adv ? " chez " + m.adv : m.dom ? " à domicile" : ""} (${quand(m.date, m.heure)})`
     : `le match ${m.dom ? "contre" : "à"} ${m.adv || ""} (${quand(m.date, m.heure)})`;
-  function evPresences(eq, a){
-    const eff = effectifNoms(eq);
+  function evPresences(eq, a, sous){
+    const eff = effectifNoms(sous || eq);
     if (a.ent) return { p: presencesDe([a.ent.cle], eff), quoi: quoiEnt(a.ent), conv: 0, sansListe: !eff.length };
     if (a.c){ const l = (a.c.convoquesListe || []).map(j => j && j.nom).filter(Boolean);
       return { p: presencesDe([a.c.id].concat(a.c.matchId ? ["dispo:" + a.c.matchId] : []), l, true), quoi: `la convocation de ${quand(a.c.date, a.c.heure)}`, conv: l.length, sansListe: !l.length }; }
@@ -25289,10 +25319,11 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
     window.panEntrainements = function(){
       const h = avantPE.apply(this, arguments);
       return ONG.transformer(h, r => {
-        const eq = S.ui.eq, l0 = plusJ(lundi(auj()), 7 * (+S.ui.semaineEnt || 0)), jours = Array.from({ length: 7 }, (_, k) => plusJ(l0, k));
+        const eq = window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq, cat = window.ACCES_COACH ? ACCES_COACH.categorieDe(eq) : eq;
+        const l0 = plusJ(lundi(auj()), 7 * (+S.ui.semaineEnt || 0)), jours = Array.from({ length: 7 }, (_, k) => plusJ(l0, k));
         const seance = cle => { let l = []; try { l = seancesSemaine(eq, cle.split(":").pop()); } catch(e){} return l.find(x => x.cle === cle) || null; };
         // les plateaux et les convocations seules, à leur place dans la semaine
-        const extras = extrasEquipe(eq, jours);
+        const extras = extrasEquipe(cat, jours);
         if (extras.length){
           let liste = r.querySelector(".ent-liste");
           if (!liste){ const v = r.querySelector(".ong-vide, .ent-vide"); if (v){ v.insertAdjacentHTML("afterend", `<div class="ent-liste"></div>`); v.remove(); } liste = r.querySelector(".ent-liste"); }
@@ -25314,7 +25345,7 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
           const j = a.querySelector(".en-jauge");
           if (j) j.innerHTML = `<i class="v" style="width:${p.oui.length / total * 100}%"></i><i class="r" style="width:${p.non.length / total * 100}%"></i>`;
           a.querySelectorAll(".en-compte,.en-avs,.en-det").forEach(x => x.remove());
-          const html = blocPresences(p, { passe: a.classList.contains("passe"), conv, sansListe, eq, quoi });
+          const html = blocPresences(p, { passe: a.classList.contains("passe"), conv, sansListe, eq: cat, quoi });
           if (j) j.insertAdjacentHTML("afterend", html); else { const c = a.querySelector(".ent-corps"); if (c) c.insertAdjacentHTML("beforeend", html); }
           const dem = a.querySelector('[data-a="prevenir-match"]'), act = a.querySelector(".pr-act");   // « Demander les dispos » avec les autres actions
           if (dem && act) act.appendChild(dem); else if (dem && a.classList.contains("passe")) dem.remove();
@@ -25323,11 +25354,12 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
     };
   }
   /* Accueil : les présences des 7 prochains jours, équipe par équipe */
-  function evsEquipe(eq, a, fin){
-    const dans = d => !!d && d >= a && d <= fin, evs = [];
-    for (let k = 0; k < 2; k++){ let l = []; try { l = seancesSemaine(eq, plusJ(a, 7 * k)); } catch(e){}
+  function evsEquipe(eq, a, fin, sous){
+    const dans = d => !!d && d >= a && d <= fin, evs = [], entEq = sous && window.ACCES_COACH ? ACCES_COACH.entDe(eq, sous) : eq;
+    for (let k = 0; k < 2; k++){ let l = []; try { l = seancesSemaine(entEq, plusJ(a, 7 * k)); } catch(e){}
       l.forEach(s => { if (dans(s.date) && !evs.some(x => x.ent && x.ent.cle === s.cle)) evs.push({ d: s.date, h: s.heure, ent: s }); }); }
-    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
+    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))
+      && (!sous || eqDe3(m) === sous || eqDe3(m) === m.equipe)).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
     evs.push(...extrasEquipe(eq, Array.from({ length: 7 }, (_, k) => plusJ(a, k))).filter(x => dans(x.d)));
     return evs.sort((x, y) => (x.d + (x.h || "")).localeCompare(y.d + (y.h || "")));
   }
@@ -25336,16 +25368,19 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
     const a = auj(), fin = plusJ(a, 6), ici = lundi(a);
     let eqs = []; try { eqs = mesEquipesCoach() || []; } catch(e){}
     if (!eqs.length){ try { eqs = equipesAutorisees() || []; } catch(e){} }
-    if (window.ACCES_COACH) eqs = [...new Set(eqs.map(n => ACCES_COACH.categorieDe(n)))];   // « U15 · 2 » : les séances et les joueurs de U15
-    const l = eqs.map(eq => ({ eq, evs: evsEquipe(eq, a, fin) })).filter(x => x.evs.length);
+    // « U15 · 2 » : ses séances, ses matchs et ses joueurs ; une catégorie entière : toute la catégorie
+    const unites = [...new Map(eqs.map(n => { const cat = window.ACCES_COACH ? ACCES_COACH.categorieDe(n) : n, sous = cat !== n ? n : "";
+      return [n, { nom: n, cat, sous }]; })).values()];
+    const l = unites.map(u => ({ eq: u.nom, cat: u.cat, sous: u.sous, evs: evsEquipe(u.cat, a, fin, u.sous) })).filter(x => x.evs.length);
     if (!l.length) return "";
-    const ligne = (eq, ev, avecEq) => { const { p, sansListe } = evPresences(eq, ev), d = jd2(ev.d), sem = Math.round((jd2(lundi(ev.d)) - jd2(ici)) / 6048e5);
-      return `<li><button type="button" class="pa-l" data-pa-voir="${H(eq)}" data-pa-sem="${sem}">
+    const ligne = (eq, ev, avecEq) => { const u = l.find(x => x.eq === eq) || { cat: eq, sous: "" };
+      const { p, sansListe } = evPresences(u.cat, ev, u.sous), d = jd2(ev.d), sem = Math.round((jd2(lundi(ev.d)) - jd2(ici)) / 6048e5);
+      return `<li><button type="button" class="pa-l" data-pa-voir="${H(u.cat)}" data-pa-sous="${H(u.sous || "*")}" data-pa-sem="${sem}">
         <span class="pa-q">${avecEq ? `<b class="pa-eqn">${H(eq)}</b>` : ""}<span><b>${JC[d.getDay()]} ${d.getDate()}</b> ${H(ev.ent ? "🏃 Entraînement" : ev.c ? "📋 Convocation" : `⚽ ${estPlateau(ev.m) ? "Plateau" : "Match"}${ev.m.adv ? " · " + ev.m.adv : ""}`)}${ev.h ? " · " + H(hTxt(ev.h)) : ""}</span></span>
         <span class="pa-c"><b class="ok" title="Présents"><span aria-hidden="true">✅</span> ${p.oui.length}</b><b class="non" title="Absents"><span aria-hidden="true">❌</span> ${p.non.length}</b>${sansListe ? "" : `<b class="att${p.sans.length ? "" : " zero"}" title="Sans réponse"><span aria-hidden="true">⏳</span> ${p.sans.length}</b>`}</span>
         <span class="pa-fl" aria-hidden="true">›</span></button></li>`; };
     let corps;
-    if (l.length <= 3) corps = l.map(x => `<article class="pa-eq"><header><b>${H(x.eq)}</b><button type="button" class="btn contour petit" data-pr-ecrire="${H(x.eq)}">💬 Écrire à l'équipe</button></header>
+    if (l.length <= 3) corps = l.map(x => `<article class="pa-eq"><header><b>${H(x.eq)}</b><button type="button" class="btn contour petit" data-pr-ecrire="${H(x.cat)}">💬 Écrire à l'équipe</button></header>
         <ul>${x.evs.slice(0, 4).map(ev => ligne(x.eq, ev, false)).join("")}</ul></article>`).join("");
     else {                                                                   // beaucoup d'équipes : le prochain rendez-vous de chacune
       const li = l.map(x => ligne(x.eq, x.evs[0], true));
@@ -25389,7 +25424,7 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
     const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
     const v = t.closest("[data-pa-voir]");
     if (v){
-      S.ui.eq = v.dataset.paVoir; S.ui.semaineEnt = +v.dataset.paSem || 0;
+      S.ui.eq = v.dataset.paVoir; S.ui.sousEq = v.dataset.paSous || "*"; S.ui.semaineEnt = +v.dataset.paSem || 0;
       const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.setAttribute("data-a", "onglet"); b.dataset.k = "entrainements";
       (document.getElementById("espace") || document.body).appendChild(b); b.click(); b.remove();         // comme un onglet touché
       window.scrollTo(0, 0); return;
@@ -25410,6 +25445,10 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
    - Effectifs : l'import du fichier Footclubs (il range les licences dans toutes les équipes du club) est réservé au bureau ;
    - Accès et rôles : les coachs sans équipe sont signalés ; créer un coach demande son équipe ;
    - une compo porte le nom de son équipe (U15 · 2) : éditeur, liste des compos, page publique des compos (un choix par équipe) ;
+   - « Mes joueurs » : dans Effectifs, chaque équipe de la catégorie choisit ses joueurs parmi ceux de la catégorie (enregistré
+     sur chaque joueur, champ sousEquipe) ; ses créneaux d'entraînement sont les siens (entrainements/u15-2) ; seuls ses joueurs
+     voient ses entraînements et ses matchs dans leur espace, et seuls eux sont comptés dans ses présences ; dans les compos,
+     ils viennent en premier ;
    - catégories à plusieurs équipes (U13 · D1 à D4, U15 · R2, 2 et 3, U17 · D2 et 2) : le bureau peut cocher l'équipe du coach ;
      il voit alors tous les joueurs de la catégorie (effectif, entraînements, licences), mais seulement les matchs et les
      compos de son équipe (accueil, Compos, Entraînements).
@@ -25581,6 +25620,197 @@ body.sur-espace .ong-pli-t > small{display:block;font:500 13.5px/1.35 var(--f-ui
     const avant = window[k];
     window[k] = function(){ const h = avant.apply(this, arguments); try { return nommerEditeur(h); } catch(e){ return h; } };
   });
+
+  /* =====================================================================
+     MES JOUEURS : les joueurs d'une équipe de la catégorie (U15 · 2), choisis parmi ceux de la catégorie
+     Enregistré sur chaque joueur de l'effectif (champ « sousEquipe »). Ses entraînements (créneaux de l'équipe) et ses
+     présences ne concernent qu'eux ; dans les compos, ils viennent en premier.
+     ===================================================================== */
+  const cleNomA = n => { try { return slug(n).split("-").filter(Boolean).sort().join("-"); } catch(e){ return String(n || "").toLowerCase(); } };
+  const effCat = cat => { try { return effectifDe(cat) || []; } catch(e){ return []; } };
+  /* les équipes de la catégorie qu'il peut gérer : un coach, les siennes ; le bureau, toutes */
+  const sousDispo = cat => { const subs = sousEquipes().get(cat) || []; if (!coachSeul()) return subs; const l = mesChoix(); return l.includes(cat) ? subs : subs.filter(n => l.includes(n)); };
+  const categorieEntiere = cat => !coachSeul() || mesChoix().includes(cat) || !mesChoix().some(n => estSous(n) && categorieDe(n) === cat);
+  /* l'équipe de la catégorie sur laquelle il travaille (Entraînements) : la sienne, ou celle choisie ; sinon toute la catégorie */
+  const sousActive = () => {
+    const cat = S.ui.eq, l = sousDispo(cat); if (!l.length) return "";
+    if (S.ui.sousEq && l.includes(S.ui.sousEq)) return S.ui.sousEq;
+    return categorieEntiere(cat) ? "" : l[0];
+  };
+  const vueEffectifs = () => { const l = sousDispo(S.ui.eq); if (!l.length || S.ui.sousEq === "*") return ""; return sousActive(); };
+  const rosterDe = sous => effCat(categorieDe(sous)).filter(j => j && j.sousEquipe === sous);
+  /* les joueurs d'une équipe : ceux choisis pour elle (sinon, tant qu'il n'y en a pas, toute la catégorie) */
+  const joueursDe = eq => { if (estSous(eq)){ const r = rosterDe(eq); return r.length ? r : effCat(categorieDe(eq)); } return effCat(eq); };
+  const eqEntrainement = () => sousActive() || S.ui.eq;
+  /* l'équipe d'un joueur de la catégorie (U15 · 2), d'après son nom */
+  const sousDuJoueur = (cat, nom) => { if (!cat || !nom) return ""; const k = cleNomA(nom), j = effCat(cat).find(x => x && cleNomA(x.nom) === k);
+    return j && j.sousEquipe && categorieDe(j.sousEquipe) === cat ? j.sousEquipe : ""; };
+  /* les créneaux d'entraînement qu'il suit : ceux de son équipe s'il y en a, sinon ceux de la catégorie */
+  const entDe = (cat, sous) => { try { return sous && (creneauxDe(sous) || []).length ? sous : cat; } catch(e){ return cat; } };
+  Object.assign(window.ACCES_COACH, { sousActive, eqEntrainement, joueursDe, rosterDe, sousDuJoueur, entDe });
+
+  /* enregistrer : ajouter ou retirer des joueurs de l'équipe (chaque document d'effectif touché est écrit une fois) */
+  async function enregistrerRoster(sous, ajouts, retraits){
+    const cat = categorieDe(sous), parDoc = new Map();
+    const touche = (id, val) => {
+      let d = null; try { d = docDuJoueur(cat, id); } catch(e){} if (!d || !d.cle) return;
+      if (!parDoc.has(d.cle)){ const o = (S.effectifs || {})[d.cle] || { equipe: d.equipe, joueurs: d.joueurs }; parDoc.set(d.cle, { ...o, joueurs: [...(o.joueurs || [])] }); }
+      const doc = parDoc.get(d.cle);
+      doc.joueurs = doc.joueurs.map(j => { if (!j || j.id !== id) return j; const x = { ...j }; if (val) x.sousEquipe = val; else delete x.sousEquipe; return x; });
+    };
+    ajouts.forEach(id => touche(id, sous)); retraits.forEach(id => touche(id, ""));
+    for (const [cle, doc] of parDoc){
+      const ok = await ecrire(() => S.db.doc("effectifs/" + cle).set(doc));
+      if (!ok) return false;
+      S.effectifs = { ...(S.effectifs || {}), [cle]: doc };
+    }
+    return true;
+  }
+
+  /* Effectifs : « Toute la catégorie » ou « Mes joueurs » d'une équipe */
+  const choisis = () => (S.ui.acChoix = S.ui.acChoix || {});
+  function vueRoster(sous){
+    const cat = categorieDe(sous), tous = effCat(cat).filter(j => j && j.nom).sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
+    const mien = tous.filter(j => j.sousEquipe === sous), autres = tous.filter(j => j.sousEquipe !== sous), ch = choisis();
+    const ini = n => H(String(n || "?").split(/\s+/).filter(Boolean).map(x => x[0]).join("").slice(0, 2).toUpperCase());
+    return `<section class="ac-roster" data-ac-sous="${H(sous)}">
+      <h3 class="ong-titre">Mes joueurs · ${H(sous)}<span class="ong-nb">${mien.length}</span></h3>
+      <p class="ac-roster-txt">Ce sont eux qui voient les entraînements de ${H(sous)} dans leur espace, eux que suivent tes présences, et eux que tu retrouves en premier pour tes convocations. Tu peux en retirer ou en ajouter quand tu veux.</p>
+      ${mien.length ? `<div class="ac-roster-l">${mien.map(j => `<div class="ac-roster-j"><span class="ac-av" aria-hidden="true">${ini(j.nom)}</span><b>${H(j.nom)}</b>
+          <button type="button" class="ac-retirer" data-ac-retirer="${H(j.id)}" aria-label="Retirer ${H(j.nom)} de ${H(sous)}">Retirer</button></div>`).join("")}</div>`
+        : `<p class="ac-roster-vide">Aucun joueur pour l'instant : coche tes joueurs ci-dessous, puis touche « Ajouter ».</p>`}
+      <details class="ac-roster-ajout" ${mien.length ? "" : "open"} data-ac-ajout>
+        <summary>+ Ajouter des joueurs de ${H(cat)}</summary>
+        <input type="search" class="eff-cherche" placeholder="🔍 Rechercher un nom" data-ac-cherche>
+        <div class="ac-roster-choix">${autres.map(j => `<label class="ac-choix"><input type="checkbox" data-ac-choix="${H(j.id)}" ${ch[j.id] ? "checked" : ""}>
+            <span>${H(j.nom)}</span>${j.sousEquipe ? `<small>${H(j.sousEquipe)}</small>` : ""}</label>`).join("") || `<p class="quoi">Tous les joueurs de ${H(cat)} sont déjà dans ${H(sous)}.</p>`}</div>
+        <div class="btns"><button type="button" class="btn bleu" data-ac-ajouter>Ajouter les joueurs cochés</button></div>
+      </details>
+    </section>`;
+  }
+  if (typeof window.panEffectifs === "function" && typeof ONG !== "undefined"){
+    const avantR = window.panEffectifs;
+    window.panEffectifs = function(){
+      const h = avantR.apply(this, arguments);
+      try {
+        const cat = S.ui.eq, subs = sousDispo(cat); if (!subs.length) return h;
+        const vue = vueEffectifs(), n = s => rosterDe(s).length;
+        return ONG.transformer(h, r => {
+          const barre = r.querySelector(".eqb"); if (!barre) return;
+          const onglets = `<div class="ac-vues" role="tablist" aria-label="Joueurs">
+            <button type="button" role="tab" class="ac-vue ${vue ? "" : "on"}" aria-selected="${!vue}" data-ac-vue="*">Toute la catégorie ${H(cat)}<span>${effCat(cat).length}</span></button>
+            ${subs.map(s => `<button type="button" role="tab" class="ac-vue ${vue === s ? "on" : ""}" aria-selected="${vue === s}" data-ac-vue="${H(s)}">${H(s)} · mes joueurs<span>${n(s)}</span></button>`).join("")}</div>`;
+          barre.insertAdjacentHTML("afterend", onglets);
+          if (!vue) return;
+          // l'onglet « Mes joueurs » : à la place de la liste de toute la catégorie
+          [...r.querySelectorAll(".ong-eff-tete, .effl, .eff-vide, .ong-vide, details.pli")].forEach(x => { if (!x.closest(".ac-roster")) x.remove(); });
+          r.querySelector(".ac-vues").insertAdjacentHTML("afterend", vueRoster(vue));
+        });
+      } catch(e){ return h; }
+    };
+  }
+  document.addEventListener("click", async ev => {
+    const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
+    const v = t.closest("[data-ac-vue]");
+    if (v){ S.ui.sousEq = v.dataset.acVue; S.ui.acChoix = {}; try { rendrePanneau(); } catch(e){} return; }
+    const x = t.closest("[data-ac-retirer]");
+    if (x){
+      const z = x.closest("[data-ac-sous]"), sous = z && z.dataset.acSous; if (!sous) return;
+      x.disabled = true;
+      const j = rosterDe(sous).find(y => y.id === x.dataset.acRetirer);
+      if (await enregistrerRoster(sous, [], [x.dataset.acRetirer])) dire(`${j ? j.nom : "Joueur"} retiré de ${sous}.`);
+      try { rendrePanneau(); } catch(e){}
+      return;
+    }
+    const a = t.closest("[data-ac-ajouter]");
+    if (a){
+      const z = a.closest("[data-ac-sous]"), sous = z && z.dataset.acSous; if (!sous) return;
+      const ids = Object.keys(choisis()).filter(k => choisis()[k]);
+      if (!ids.length){ dire("Coche d'abord les joueurs à ajouter.", true); return; }
+      const tous = effCat(categorieDe(sous)), ailleurs = tous.filter(j => ids.includes(j.id) && j.sousEquipe && j.sousEquipe !== sous);
+      if (ailleurs.length && !confirm(`${ailleurs.map(j => `${j.nom} (${j.sousEquipe})`).join(", ")} ${ailleurs.length > 1 ? "sont déjà dans une autre équipe : ils passeront" : "est déjà dans une autre équipe : il passera"} dans ${sous}.\n\nContinuer ?`)) return;
+      a.disabled = true;
+      if (await enregistrerRoster(sous, ids, [])){ S.ui.acChoix = {}; dire(`${ids.length > 1 ? ids.length + " joueurs ajoutés" : "1 joueur ajouté"} à ${sous}.`); }
+      try { rendrePanneau(); } catch(e){}
+    }
+  });
+  document.addEventListener("change", ev => {
+    const t = ev.target; if (!t || !t.matches || !t.matches("[data-ac-choix]")) return;
+    choisis()[t.dataset.acChoix] = t.checked;
+  });
+  document.addEventListener("input", ev => {
+    const t = ev.target; if (!t || !t.matches || !t.matches("[data-ac-cherche]")) return;
+    const q = cleNomA(t.value), z = t.closest(".ac-roster-ajout");
+    if (z) z.querySelectorAll(".ac-choix").forEach(l => { l.hidden = !!q && !q.split("-").every(m => cleNomA(l.textContent).includes(m)); });
+  });
+
+  /* Entraînements : de quelle équipe on parle (la sienne ; le bureau choisit) */
+  if (typeof window.panEntrainements === "function" && typeof ONG !== "undefined"){
+    const avantEq = window.panEntrainements;
+    window.panEntrainements = function(){
+      const h = avantEq.apply(this, arguments);
+      try {
+        const cat = S.ui.eq, subs = sousDispo(cat); if (!subs.length) return h;
+        const s = sousActive(), entier = categorieEntiere(cat), vides = s && !rosterDe(s).length;
+        return ONG.transformer(h, r => {
+          const barre = r.querySelector(".eqb"); if (!barre) return;
+          const choix = subs.length > 1 || entier
+            ? `<div class="ac-vues" role="tablist" aria-label="Entraînements de">${entier ? `<button type="button" role="tab" class="ac-vue ${s ? "" : "on"}" aria-selected="${!s}" data-ac-vue="*">${H(cat)} · toute la catégorie</button>` : ""}
+                ${subs.map(x => `<button type="button" role="tab" class="ac-vue ${s === x ? "on" : ""}" aria-selected="${s === x}" data-ac-vue="${H(x)}">${H(x)}</button>`).join("")}</div>` : "";
+          const info = s ? `<p class="ac-sous-info">Entraînements de <b>${H(s)}</b> : ${vides
+              ? `choisis d'abord tes joueurs dans <button type="button" class="ac-lien" data-ac-aller-roster="${H(s)}">Effectifs › ${H(s)} · mes joueurs</button>. En attendant, toute la catégorie est comptée.`
+              : `seuls tes ${rosterDe(s).length} joueurs les voient dans leur espace et sont comptés ici.`}</p>` : "";
+          barre.insertAdjacentHTML("afterend", choix + info);
+        });
+      } catch(e){ return h; }
+    };
+  }
+  document.addEventListener("click", ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest("[data-ac-aller-roster]"); if (!b) return;
+    S.ui.sousEq = b.dataset.acAllerRoster;
+    const x = document.createElement("button"); x.type = "button"; x.hidden = true; x.setAttribute("data-a", "onglet"); x.dataset.k = "effectifs";
+    (document.getElementById("espace") || document.body).appendChild(x); x.click(); x.remove();
+  });
+
+  /* Compos : ses joueurs d'abord (liste de l'ordinateur et choix d'un joueur sur téléphone) */
+  const rosterCompo = () => { const c = S.ui.compo; if (!c) return null; const n = nomEquipeCompo(c); if (!n || !estSous(n)) return null; const r = rosterDe(n); return r.length ? { nom: n, ids: new Set(r.map(j => j.id)) } : null; };
+  const rangerMiens = (zone, tous, miens, ro) => {
+    const titre = t => { const p = document.createElement("p"); p.className = "ac-cj-t"; p.textContent = t; return p; };
+    const t1 = titre(`Mes joueurs · ${ro.nom}`); zone.prepend(t1);
+    let apres = t1; miens.forEach(x => { apres.after(x); apres = x; });
+    const autres = tous.filter(x => !miens.includes(x));
+    if (autres.length){ const t2 = titre(`Autres joueurs de ${categorieDe(ro.nom)}`); apres.after(t2); apres = t2; autres.forEach(x => { apres.after(x); apres = x; }); }
+  };
+  if (typeof window.panCompoEditeur === "function" && typeof ONG !== "undefined"){
+    const avantPCE = window.panCompoEditeur;
+    window.panCompoEditeur = function(){
+      const h = avantPCE.apply(this, arguments);
+      try {
+        const ro = rosterCompo(); if (!ro) return h;
+        return ONG.transformer(h, r => {
+          const l = r.querySelector(".cj-liste"); if (!l) return;
+          const items = [...l.querySelectorAll(":scope > label.cj")];
+          const miens = items.filter(x => { const i = x.querySelector("[data-conv]"); return i && ro.ids.has(i.dataset.conv); });
+          if (!miens.length) return;
+          rangerMiens(l, items, miens, ro, "prepend");
+        });
+      } catch(e){ return h; }
+    };
+  }
+  if (typeof window.listeChoixHtml === "function" && typeof ONG !== "undefined"){
+    const avantLC = window.listeChoixHtml;
+    window.listeChoixHtml = function(){
+      const h = avantLC.apply(this, arguments);
+      try {
+        const ro = rosterCompo(); if (!ro) return h;
+        return ONG.transformer(h, r => {
+          const bts = [...r.querySelectorAll("[data-jid]")], miens = bts.filter(b => ro.ids.has(b.dataset.jid));
+          if (!miens.length) return;
+          rangerMiens(r, bts, miens, ro, "prepend");
+        });
+      } catch(e){ return h; }
+    };
+  }
 
   /* un coach sans équipe : un message à la place des onglets d'équipe */
   const vide = () => {

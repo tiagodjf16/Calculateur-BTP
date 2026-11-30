@@ -95,14 +95,16 @@
   /* ---------- espace joueur : les rendez-vous des trois prochaines semaines ---------- */
   function evenements(){
     const eq = monEq(), moi = moiNom(), a = auj(), fin = plusJ(a, 21), dans = d => !!d && d >= a && d <= fin, evs = [];
+    const sous = window.ACCES_COACH ? ACCES_COACH.sousDuJoueur(eq, moi) : "", entEq = window.ACCES_COACH ? ACCES_COACH.entDe(eq, sous) : eq;   // son équipe (U15 · 2)
+    const sonMatch = m => !sous || eqDe3(m) === sous || eqDe3(m) === m.equipe;
     if (eq){
       for (let k = 0; k < 4; k++){
-        let l = []; try { l = seancesSemaine(eq, plusJ(a, 7 * k)); } catch(e){}
+        let l = []; try { l = seancesSemaine(entEq, plusJ(a, 7 * k)); } catch(e){}
         l.forEach(s => { if (dans(s.date) && !evs.some(x => x.cles[0] === s.cle)) evs.push({ type: "ent", date: s.date, heure: s.heure, lieu: s.lieu, cles: [s.cle] }); });
       }
       // les matchs de l'équipe (ou de la catégorie : U15 R2, U15 2…) et ses plateaux, jour par jour
       const jours = new Map();
-      [...(S.matchs || []).filter(m => m && (m.equipe === eq || eqDe3(m) === eq) && !estJoue(m) && dans(m.date)),
+      [...(S.matchs || []).filter(m => m && (m.equipe === eq || eqDe3(m) === eq) && !estJoue(m) && dans(m.date) && sonMatch(m)),
        ...(S.matchsAnimation || []).filter(p => p && /^pl-/.test(String(p.id)) && (p.equipe === eq || eqDe3(p) === eq) && dans(p.date))]
         .forEach(m => { if (!jours.has(m.date)) jours.set(m.date, []); jours.get(m.date).push(m); });
       jours.forEach((ms, date) => {
@@ -199,7 +201,7 @@
   function rendreEntrainements(){
     const z = document.getElementById("joueur"); if (!z) return;
     const eq = monEq(), evs = evenements().filter(e => e.type === "ent").map(e => ({ ...e, equipe: eq })), attente = evs.filter(e => !maReponse(e.cles));
-    let cr = []; try { cr = (creneauxDe(eq) || []).slice(); } catch(e){}
+    let cr = []; try { cr = (creneauxDe(window.ACCES_COACH ? ACCES_COACH.entDe(eq, ACCES_COACH.sousDuJoueur(eq, moiNom())) : eq) || []).slice(); } catch(e){}
     cr.sort((a, b) => (+a.jour || 0) - (+b.jour || 0) || String(a.heure || "").localeCompare(String(b.heure || "")));
     z.innerHTML = `<div class="pj">
       <div class="pj-cr"><b class="pj-cr-t">Chaque semaine</b>${cr.length
@@ -324,7 +326,7 @@
   /* =====================================================================
      ESPACE CLUB
      ===================================================================== */
-  const effectifNoms = eq => { try { return (effectifDe(eq) || []).map(j => j && j.nom).filter(Boolean); } catch(e){ return []; } };
+  const effectifNoms = eq => { try { return ((window.ACCES_COACH ? ACCES_COACH.joueursDe(eq) : effectifDe(eq)) || []).map(j => j && j.nom).filter(Boolean); } catch(e){ return []; } };
   function blocPresences(p, o){
     const noms = (l, motif) => l.length ? l.map(x => `<span class="pr-n">${H(court(x.nom))}${motif && x.r && x.r.motif ? ` <i>${H(x.r.motif.toLowerCase())}</i>` : ""}</span>`).join("") : `<span class="pr-vide">personne</span>`;
     const relance = p.sans.length ? `<button type="button" class="btn bleu petit" data-pr-relancer="${H(o.eq)}" data-pr-quoi="${H(o.quoi)}" data-pr-noms="${H(JSON.stringify(p.sans.map(x => court(x.nom))))}">📣 ${p.sans.length > 1 ? `Relancer les ${p.sans.length} sans réponse` : `Relancer ${H(court(p.sans[0].nom))}`}</button>` : "";
@@ -341,8 +343,8 @@
   const quand = (d, h) => `${jourTxt(d)}${h ? " à " + hTxt(h) : ""}`;
   const quoiMatch = m => estPlateau(m) ? `le plateau${m.adv ? " chez " + m.adv : m.dom ? " à domicile" : ""} (${quand(m.date, m.heure)})`
     : `le match ${m.dom ? "contre" : "à"} ${m.adv || ""} (${quand(m.date, m.heure)})`;
-  function evPresences(eq, a){
-    const eff = effectifNoms(eq);
+  function evPresences(eq, a, sous){
+    const eff = effectifNoms(sous || eq);
     if (a.ent) return { p: presencesDe([a.ent.cle], eff), quoi: quoiEnt(a.ent), conv: 0, sansListe: !eff.length };
     if (a.c){ const l = (a.c.convoquesListe || []).map(j => j && j.nom).filter(Boolean);
       return { p: presencesDe([a.c.id].concat(a.c.matchId ? ["dispo:" + a.c.matchId] : []), l, true), quoi: `la convocation de ${quand(a.c.date, a.c.heure)}`, conv: l.length, sansListe: !l.length }; }
@@ -374,10 +376,11 @@
     window.panEntrainements = function(){
       const h = avantPE.apply(this, arguments);
       return ONG.transformer(h, r => {
-        const eq = S.ui.eq, l0 = plusJ(lundi(auj()), 7 * (+S.ui.semaineEnt || 0)), jours = Array.from({ length: 7 }, (_, k) => plusJ(l0, k));
+        const eq = window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq, cat = window.ACCES_COACH ? ACCES_COACH.categorieDe(eq) : eq;
+        const l0 = plusJ(lundi(auj()), 7 * (+S.ui.semaineEnt || 0)), jours = Array.from({ length: 7 }, (_, k) => plusJ(l0, k));
         const seance = cle => { let l = []; try { l = seancesSemaine(eq, cle.split(":").pop()); } catch(e){} return l.find(x => x.cle === cle) || null; };
         // les plateaux et les convocations seules, à leur place dans la semaine
-        const extras = extrasEquipe(eq, jours);
+        const extras = extrasEquipe(cat, jours);
         if (extras.length){
           let liste = r.querySelector(".ent-liste");
           if (!liste){ const v = r.querySelector(".ong-vide, .ent-vide"); if (v){ v.insertAdjacentHTML("afterend", `<div class="ent-liste"></div>`); v.remove(); } liste = r.querySelector(".ent-liste"); }
@@ -399,7 +402,7 @@
           const j = a.querySelector(".en-jauge");
           if (j) j.innerHTML = `<i class="v" style="width:${p.oui.length / total * 100}%"></i><i class="r" style="width:${p.non.length / total * 100}%"></i>`;
           a.querySelectorAll(".en-compte,.en-avs,.en-det").forEach(x => x.remove());
-          const html = blocPresences(p, { passe: a.classList.contains("passe"), conv, sansListe, eq, quoi });
+          const html = blocPresences(p, { passe: a.classList.contains("passe"), conv, sansListe, eq: cat, quoi });
           if (j) j.insertAdjacentHTML("afterend", html); else { const c = a.querySelector(".ent-corps"); if (c) c.insertAdjacentHTML("beforeend", html); }
           const dem = a.querySelector('[data-a="prevenir-match"]'), act = a.querySelector(".pr-act");   // « Demander les dispos » avec les autres actions
           if (dem && act) act.appendChild(dem); else if (dem && a.classList.contains("passe")) dem.remove();
@@ -408,11 +411,12 @@
     };
   }
   /* Accueil : les présences des 7 prochains jours, équipe par équipe */
-  function evsEquipe(eq, a, fin){
-    const dans = d => !!d && d >= a && d <= fin, evs = [];
-    for (let k = 0; k < 2; k++){ let l = []; try { l = seancesSemaine(eq, plusJ(a, 7 * k)); } catch(e){}
+  function evsEquipe(eq, a, fin, sous){
+    const dans = d => !!d && d >= a && d <= fin, evs = [], entEq = sous && window.ACCES_COACH ? ACCES_COACH.entDe(eq, sous) : eq;
+    for (let k = 0; k < 2; k++){ let l = []; try { l = seancesSemaine(entEq, plusJ(a, 7 * k)); } catch(e){}
       l.forEach(s => { if (dans(s.date) && !evs.some(x => x.ent && x.ent.cle === s.cle)) evs.push({ d: s.date, h: s.heure, ent: s }); }); }
-    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
+    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))
+      && (!sous || eqDe3(m) === sous || eqDe3(m) === m.equipe)).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
     evs.push(...extrasEquipe(eq, Array.from({ length: 7 }, (_, k) => plusJ(a, k))).filter(x => dans(x.d)));
     return evs.sort((x, y) => (x.d + (x.h || "")).localeCompare(y.d + (y.h || "")));
   }
@@ -421,16 +425,19 @@
     const a = auj(), fin = plusJ(a, 6), ici = lundi(a);
     let eqs = []; try { eqs = mesEquipesCoach() || []; } catch(e){}
     if (!eqs.length){ try { eqs = equipesAutorisees() || []; } catch(e){} }
-    if (window.ACCES_COACH) eqs = [...new Set(eqs.map(n => ACCES_COACH.categorieDe(n)))];   // « U15 · 2 » : les séances et les joueurs de U15
-    const l = eqs.map(eq => ({ eq, evs: evsEquipe(eq, a, fin) })).filter(x => x.evs.length);
+    // « U15 · 2 » : ses séances, ses matchs et ses joueurs ; une catégorie entière : toute la catégorie
+    const unites = [...new Map(eqs.map(n => { const cat = window.ACCES_COACH ? ACCES_COACH.categorieDe(n) : n, sous = cat !== n ? n : "";
+      return [n, { nom: n, cat, sous }]; })).values()];
+    const l = unites.map(u => ({ eq: u.nom, cat: u.cat, sous: u.sous, evs: evsEquipe(u.cat, a, fin, u.sous) })).filter(x => x.evs.length);
     if (!l.length) return "";
-    const ligne = (eq, ev, avecEq) => { const { p, sansListe } = evPresences(eq, ev), d = jd2(ev.d), sem = Math.round((jd2(lundi(ev.d)) - jd2(ici)) / 6048e5);
-      return `<li><button type="button" class="pa-l" data-pa-voir="${H(eq)}" data-pa-sem="${sem}">
+    const ligne = (eq, ev, avecEq) => { const u = l.find(x => x.eq === eq) || { cat: eq, sous: "" };
+      const { p, sansListe } = evPresences(u.cat, ev, u.sous), d = jd2(ev.d), sem = Math.round((jd2(lundi(ev.d)) - jd2(ici)) / 6048e5);
+      return `<li><button type="button" class="pa-l" data-pa-voir="${H(u.cat)}" data-pa-sous="${H(u.sous || "*")}" data-pa-sem="${sem}">
         <span class="pa-q">${avecEq ? `<b class="pa-eqn">${H(eq)}</b>` : ""}<span><b>${JC[d.getDay()]} ${d.getDate()}</b> ${H(ev.ent ? "🏃 Entraînement" : ev.c ? "📋 Convocation" : `⚽ ${estPlateau(ev.m) ? "Plateau" : "Match"}${ev.m.adv ? " · " + ev.m.adv : ""}`)}${ev.h ? " · " + H(hTxt(ev.h)) : ""}</span></span>
         <span class="pa-c"><b class="ok" title="Présents"><span aria-hidden="true">✅</span> ${p.oui.length}</b><b class="non" title="Absents"><span aria-hidden="true">❌</span> ${p.non.length}</b>${sansListe ? "" : `<b class="att${p.sans.length ? "" : " zero"}" title="Sans réponse"><span aria-hidden="true">⏳</span> ${p.sans.length}</b>`}</span>
         <span class="pa-fl" aria-hidden="true">›</span></button></li>`; };
     let corps;
-    if (l.length <= 3) corps = l.map(x => `<article class="pa-eq"><header><b>${H(x.eq)}</b><button type="button" class="btn contour petit" data-pr-ecrire="${H(x.eq)}">💬 Écrire à l'équipe</button></header>
+    if (l.length <= 3) corps = l.map(x => `<article class="pa-eq"><header><b>${H(x.eq)}</b><button type="button" class="btn contour petit" data-pr-ecrire="${H(x.cat)}">💬 Écrire à l'équipe</button></header>
         <ul>${x.evs.slice(0, 4).map(ev => ligne(x.eq, ev, false)).join("")}</ul></article>`).join("");
     else {                                                                   // beaucoup d'équipes : le prochain rendez-vous de chacune
       const li = l.map(x => ligne(x.eq, x.evs[0], true));
@@ -474,7 +481,7 @@
     const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
     const v = t.closest("[data-pa-voir]");
     if (v){
-      S.ui.eq = v.dataset.paVoir; S.ui.semaineEnt = +v.dataset.paSem || 0;
+      S.ui.eq = v.dataset.paVoir; S.ui.sousEq = v.dataset.paSous || "*"; S.ui.semaineEnt = +v.dataset.paSem || 0;
       const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.setAttribute("data-a", "onglet"); b.dataset.k = "entrainements";
       (document.getElementById("espace") || document.body).appendChild(b); b.click(); b.remove();         // comme un onglet touché
       window.scrollTo(0, 0); return;

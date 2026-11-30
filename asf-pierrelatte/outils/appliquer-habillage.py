@@ -310,6 +310,24 @@ html = sub_once("  const l = pub.filter(c => c.equipe === S.filtreCompos);",
                 "  const l = pub.filter(c => " + NOMC + " === S.filtreCompos);", html, "compos-publiques-filtre")
 html = sub_once("""    .sort((a,b) => (a.date||"").localeCompare(b.date||""))[0];""",
                 """    .sort((a,b) => ((b.convoquesListe || []).some(j => j && j.nom === moi) - (a.convoquesListe || []).some(j => j && j.nom === moi)) || (a.date||"").localeCompare(b.date||""))[0];   // d'abord la compo où il est convoqué""", html, "compo-joueur")
+# team trainings (U15 · 2): the Entraînements tab and its buttons work on the team chosen by acces.js (ACCES_COACH.eqEntrainement)
+EQENT = '(window.ACCES_COACH ? ACCES_COACH.eqEntrainement() : S.ui.eq)'
+html = sub_once("  const eq = S.ui.eq, cr = creneauxDe(eq), eff = effectifDe(eq), n = eff.length;",
+                "  const eq = " + EQENT + ", cr = creneauxDe(eq), eff = (window.ACCES_COACH ? ACCES_COACH.joueursDe(eq) : effectifDe(eq)), n = eff.length;   // U15 · 2 : ses créneaux, ses joueurs", html, "ent-equipe")
+html = sub_once("  const matchs = S.matchs.filter(m => m.equipe === eq && jours.includes(m.date));",
+                "  const matchs = S.matchs.filter(m => (m.equipe === eq || eqDe(m) === eq) && jours.includes(m.date));", html, "ent-matchs")
+html = sub_once('  return `${barreEquipe(eq, [[n, "joueurs"], [cr.length, "séances / semaine"]',
+                '  return `${barreEquipe(S.ui.eq, [[n, "joueurs"], [cr.length, "séances / semaine"]', html, "ent-barre")
+html = sub_once('    const eq = S.ui.eq, l = [...creneauxDe(eq), { jour: 1, heure: "18:00", lieu: C().stade }];',
+                '    const eq = ' + EQENT + ', l = [...creneauxDe(eq), { jour: 1, heure: "18:00", lieu: C().stade }];', html, "ent-ajout")
+html = sub_once('    const eq = S.ui.eq, i = +b.closest("[data-cr]").dataset.cr;',
+                '    const eq = ' + EQENT + ', i = +b.closest("[data-cr]").dataset.cr;', html, "ent-retrait")
+html = sub_once('    const eq = S.ui.eq, i = +t.closest("[data-cr]").dataset.cr;',
+                '    const eq = ' + EQENT + ', i = +t.closest("[data-cr]").dataset.cr;', html, "ent-modif")
+html = sub_once('    const eq = S.ui.eq, s = seancesSemaine(eq).filter(x => x.date >= aujourdhui())[0];',
+                '    const eq = ' + EQENT + ', s = seancesSemaine(eq).filter(x => x.date >= aujourdhui())[0];', html, "ent-prevenir")
+html = sub_once("    const eq = S.ui.eq, cr = creneauxDe(eq);",
+                "    const eq = " + EQENT + ", cr = creneauxDe(eq);", html, "ent-ranger")
 # « compo à faire »: a compo tied to a match only counts for that match (U15 R2 having its compo no longer hides U15 2's)
 AFAIRE = "S.compos.some(c => c.equipe === m.equipe && c.date === m.date)"
 assert html.count(AFAIRE) == 2, "acces-afaire"
