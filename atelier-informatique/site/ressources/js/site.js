@@ -197,7 +197,7 @@
       for (var hh = Math.ceil(mini / 60); hh * 60 <= maxi; hh++) {
         if ((hh * 60 - mini) % pas === 0) { heures += '<span style="grid-row:' + ((hh * 60 - mini) / pas + 1) + '">' + hh + ' h</span>'; }
       }
-      var h = '<div class="tableau__marge" aria-hidden="true"><div class="tableau__heures" style="grid-template-rows:repeat(' + rangs + ',1fr)">' + heures + '</div><span class="tableau__pied">libres</span></div>';
+      var h = '<div class="tableau__marge" aria-hidden="true"><div class="tableau__heures" style="grid-template-rows:repeat(' + rangs + ',1fr)">' + heures + '</div><span class="tableau__pied">&nbsp;</span></div>';
       isos.forEach(function (iso) {
         var jour = rep.jours[iso], d = A.date(iso);
         var libres = jour.creneaux.filter(function (c) { return c.libre; }).length;
@@ -233,6 +233,20 @@
       cadre.className = 'plan';
       figure.appendChild(cadre);
       A.plan.dessiner(cadre, config, { titre: config.nom, legende: true });
+    });
+  }
+
+  /* ---------- filtre des configurations conseillées ---------- */
+  function filtresConfigs(racine) {
+    var barre = racine.querySelector('[data-filtres-configs]');
+    var liste = racine.querySelector('[data-configs]');
+    if (!barre || !liste) { return; }
+    barre.addEventListener('click', function (ev) {
+      var bouton = ev.target.closest('button');
+      if (!bouton) { return; }
+      var voulue = bouton.getAttribute('data-definition');
+      Array.prototype.forEach.call(barre.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b === bouton ? 'true' : 'false'); });
+      Array.prototype.forEach.call(liste.children, function (carte) { carte.hidden = voulue !== '' && carte.getAttribute('data-definition') !== voulue; });
     });
   }
 
@@ -288,10 +302,12 @@
   /* ---------- démarrage ---------- */
   A.initialiser = function (racine) {
     if (!racine) { return; }
+    if (A.demoAppliquerTarifs) { A.demoAppliquerTarifs(racine); }
     symptomes(racine);
     prochainCreneau(racine);
     tableauDepots(racine);
     plansDemo(racine);
+    filtresConfigs(racine);
     formulaires(racine);
     var id = racine.getAttribute('data-page');
     if (id && typeof A.pages[id] === 'function') { A.pages[id](racine); }

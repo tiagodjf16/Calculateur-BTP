@@ -188,6 +188,101 @@
     return { ok: true, ref: d.ref, courriel: false };
   }
 
+  /* ---------- espace privé de démonstration (sans mot de passe) ---------- */
+  function manques(r) {
+    var en = r.entreprise || {}, liste = [];
+    if (!en.telephone) { liste.push({ cle: 'telephone', texte: 'Votre numéro de téléphone' }); }
+    if (!en.email) { liste.push({ cle: 'email', texte: 'Votre adresse e-mail de contact' }); }
+    if (!en.adresse) { liste.push({ cle: 'adresse', texte: 'L\'adresse de l\'atelier (envoyée au client à la confirmation)' }); }
+    if (!en.siret || !en.responsable) { liste.push({ cle: 'legal', texte: 'Nom du responsable, statut et SIRET pour les mentions légales' }); }
+    if (!(r.hebergeur || {}).nom) { liste.push({ cle: 'hebergeur', texte: 'Le nom et l\'adresse de votre hébergeur (mentions légales)' }); }
+    return liste;
+  }
+  function tarifsDemo() { return lire().tarifs || (A.demoInit ? A.demoInit.tarifsDefaut : []); }
+  A.demoTarifs = function () { return lire().tarifs || null; };
+  function trouver(ref) { return lire().reservations.filter(function (r) { return r.ref === ref; })[0]; }
+  actions['admin-etat'] = function () { return { ok: true, installe: true, connecte: true, jeton: 'demonstration', ecriture: true }; };
+  actions['admin-donnees'] = function () {
+    var d = lire(), r = reglages();
+    var liste = d.reservations.slice().sort(function (a, b) { return (a.date + a.heure).localeCompare(b.date + b.heure); });
+    return { ok: true, reservations: liste, demandes: d.demandes, reglages: r, tarifs: tarifsDemo(), prix: d.prix, manques: manques(r), prestations: Object.keys(PRESTATIONS).reduce(function (o, k) { o[k] = { nom: PRESTATIONS[k] }; return o; }, {}),
+      appareils: APPAREILS, aujourdhui: A.maintenantAtelier().date, expediteur: 'ne-pas-repondre@votre-domaine.fr', courrielPossible: false };
+  };
+  actions['admin-reservation'] = function (p, c) {
+    var d = lire(), res = trouver(c.ref);
+    if (!res) { return { ok: false, erreur: 'Réservation introuvable.' }; }
+    if (c.geste === 'supprimer') { d.reservations = d.reservations.filter(function (r) { return r.ref !== c.ref; }); ecrire(); return { ok: true }; }
+    var statuts = { confirmer: 'confirmee', terminer: 'terminee', annuler: 'annulee', rouvrir: 'nouvelle' };
+    if (statuts[c.geste]) { res.statut = statuts[c.geste]; }
+    if (c.geste === 'noter') { res.note = c.note || ''; }
+    if (c.geste === 'deplacer') { if (!c.date || !c.heure) { return { ok: false, erreur: 'Date ou heure invalide.' }; } res.date = c.date; res.heure = c.heure; }
+    ecrire();
+    return { ok: true, reservation: res, prevenu: false };
+  };
+  actions['admin-bloquer'] = function (p, c) {
+    if (!c.date || !c.heure) { return { ok: false, erreur: 'Date ou heure invalide.' }; }
+    lire().reservations.push({ ref: 'B-' + identifiant(6), statut: 'blocage', date: c.date, heure: c.heure });
+    ecrire();
+    return { ok: true };
+  };
+  actions['admin-demande'] = function (p, c) {
+    var d = lire();
+    if (c.geste === 'supprimer') { d.demandes = d.demandes.filter(function (x) { return x.ref !== c.ref; }); }
+    else { d.demandes.forEach(function (x) { if (x.ref === c.ref) { x.statut = c.statut === 'nouvelle' ? 'nouvelle' : 'traitee'; } }); }
+    ecrire();
+    return { ok: true };
+  };
+  actions['admin-tarifs'] = function (p, c) {
+    var d = lire();
+    if (c.defaut) { delete d.tarifs; ecrire(); return { ok: true, tarifs: tarifsDemo() }; }
+    d.tarifs = (c.tarifs || []).map(function (g) {
+      return { id: g.id, titre: g.titre, lignes: (g.lignes || []).filter(function (l) { return l.nom; }).map(function (l) {
+        return { id: l.id || 'l' + identifiant(6).toLowerCase(), nom: l.nom, detail: l.detail || '', mode: l.mode || 'fixe', prix: l.prix === null || l.prix === '' || isNaN(l.prix) ? null : +l.prix };
+      }) };
+    });
+    ecrire();
+    return { ok: true, tarifs: d.tarifs };
+  };
+  actions['admin-prix'] = function (p, c) {
+    var d = lire(), propre = {};
+    Object.keys(c.prix || {}).forEach(function (k) { var v = c.prix[k]; if ((v.prix && v.prix > 0) || v.masque) { propre[k] = { prix: v.prix > 0 ? +v.prix : null, masque: !!v.masque }; } });
+    d.prix = propre;
+    ecrire();
+    return { ok: true, prix: propre };
+  };
+  actions['admin-reglages'] = function (p, c) { lire().reglages = c.reglages; ecrire(); return { ok: true, reglages: c.reglages }; };
+  actions['admin-essai-courriel'] = function () { return { ok: false, erreur: 'La démonstration n\'envoie aucun e-mail. Sur le site en ligne, ce bouton vérifie que les messages partent bien.' }; };
+  actions['admin-deconnexion'] = function () { return { ok: true }; };
+
+  /* Dans l'aperçu, les pages sont figées : on y reporte les prix saisis dans l'espace privé de démonstration. */
+  function prixLisible(l) {
+    if (!l || l.mode === 'devis' || l.prix === null || l.prix === undefined) { return 'Sur devis'; }
+    var m = A.euros(l.prix);
+    return l.mode === 'des' ? 'dès ' + m : (l.mode === 'heure' ? m + ' / h' : m);
+  }
+  A.demoAppliquerTarifs = function (racine) {
+    var t = lire().tarifs;
+    if (!t) { return; }
+    var parId = {}, planchers = {};
+    t.forEach(function (g) {
+      g.lignes.forEach(function (l) {
+        parId[l.id] = l;
+        if (l.prix !== null && l.mode !== 'devis' && (planchers[g.id] === undefined || l.prix < planchers[g.id])) { planchers[g.id] = l.prix; }
+      });
+    });
+    Array.prototype.forEach.call(racine.querySelectorAll('[data-tarif]'), function (cellule) {
+      var l = parId[cellule.getAttribute('data-tarif')];
+      if (!l) { return; }
+      var texte = prixLisible(l);
+      cellule.textContent = texte;
+      cellule.classList.toggle('sur-devis', texte === 'Sur devis');
+    });
+    Array.prototype.forEach.call(racine.querySelectorAll('[data-plancher]'), function (zone) {
+      var p = planchers[zone.getAttribute('data-plancher')];
+      zone.textContent = p !== undefined ? 'dès ' + A.euros(p) : 'Sur devis';
+    });
+  };
+
   A.demoActions = actions;
   A.demo = function (action, params, corps) {
     return new Promise(function (resoudre) {

@@ -3,6 +3,10 @@
  * Amorçage commun à toutes les pages et à l'API.
  * Rien à modifier ici : les coordonnées, horaires et tarifs se règlent dans l'espace privé (/admin/).
  */
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    http_response_code(404);
+    exit;
+}
 if (!defined('ATELIER')) {
     define('ATELIER', true);
 }

@@ -17,6 +17,9 @@ function e($texte)
 /* Chemin relatif vers la racine du site depuis la page en cours : '' ou '../'. */
 function base()
 {
+    if (!empty($GLOBALS['PAGE']['absolu'])) {
+        return '/';   /* page d'erreur : elle peut s'afficher à n'importe quelle profondeur d'adresse */
+    }
     return str_repeat('../', $GLOBALS['PAGE']['profondeur']);
 }
 
@@ -151,6 +154,7 @@ function page_debut(array $o)
     $GLOBALS['PAGE'] = [
         'id' => $id,
         'profondeur' => $id === 'accueil' ? 0 : 1,
+        'absolu' => !empty($o['absolu']),
         'scripts' => $o['scripts'] ?? [],
         'styles' => $o['styles'] ?? [],
     ];

@@ -112,7 +112,7 @@ $lignesPrestations = [
           </div>
           <div class="symptomes__pied">
 <?php if ($ligne): ?>
-            <p class="symptomes__prix"><span><?= e($ligne['nom']) ?></span><span><?= e(prix_lisible($ligne)) ?></span></p>
+            <p class="symptomes__prix"><span><?= e($ligne['nom']) ?></span><span data-tarif="<?= e($ligne['id']) ?>"><?= e(prix_lisible($ligne)) ?></span></p>
 <?php endif; ?>
 <?php if (!empty($s['lien'])): ?>
             <a class="bouton bouton--signal" <?= lien($s['lien']) ?>>Ouvrir le configurateur <?= icone('fleche', 18) ?></a>
@@ -141,7 +141,7 @@ $lignesPrestations = [
         <a class="prestation" <?= lien($p['chemin'], $p['ancre']) ?>>
           <span class="prestation__nom"><?= e($p['nom']) ?></span>
           <span class="prestation__texte"><?= e($p['texte']) ?></span>
-          <span class="prestation__prix"><span>Tarif</span><span><?= $plancher !== null ? 'dès ' . e(euros($plancher)) : 'Sur devis' ?></span></span>
+          <span class="prestation__prix"><span>Tarif</span><span data-plancher="<?= e($p['groupe']) ?>"><?= $plancher !== null ? 'dès ' . e(euros($plancher)) : 'Sur devis' ?></span></span>
           <span class="prestation__fleche"><?= icone('fleche', 20) ?></span>
         </a>
 <?php endforeach; ?>

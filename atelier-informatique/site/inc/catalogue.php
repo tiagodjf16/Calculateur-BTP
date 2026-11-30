@@ -127,10 +127,14 @@ function config_resolue(array $config)
     $pieces = [];
     foreach ($config['pieces'] ?? [] as $categorie => $ids) {
         $liste = [];
-        foreach ((array) $ids as $id) {
-            $c = composant($categorie, $id);
+        foreach ((is_array($ids) ? $ids : [$ids]) as $choix) {
+            $id = is_array($choix) ? ($choix['id'] ?? '') : $choix;
+            $c = is_string($id) ? composant($categorie, $id) : null;
             if ($c === null) {
                 continue;
+            }
+            if (is_array($choix) && isset($choix['quantite'])) {
+                $c['quantite'] = (int) $choix['quantite'];
             }
             if ($categorie === 'gpu') {
                 $puce = puce_graphique($c['puce']);
