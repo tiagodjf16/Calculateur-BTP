@@ -1,3 +1,66 @@
 [
-{"id":"equilibree-1440p","nom":"L'Équilibrée","cible":"1440p, réglages élevés","vedette":true,"pieces":{"cpu":"r7-7800x3d","carte-mere":"msi-mag-b850-tomahawk-max-wifi","memoire":"gskill-flare-x5-32-6000-cl30","gpu":"sapphire-pulse-rx-9070-xt","stockage":["samsung-990-pro-2to"],"refroidissement":"thermalright-phantom-spirit-120-se","boitier":"lian-li-lancool-216","alimentation":"corsair-rm850x-2024","systeme":"windows-11-famille"}}
+{"id":"premier-pas","nom":"Le Premier Pas","cible":"Jouer en 1080p sans se ruiner","usage":"jeu","definition":"1080p","niveau":1,
+ "pieces":{"cpu":"r5-5600","carte-mere":"msi-b550m-pro-vdh-wifi","memoire":"corsair-vengeance-lpx-ddr4-16-3200-cl16","gpu":"gigabyte-rtx-5060-windforce-oc","stockage":["kingston-nv3-1to"],"boitier":"montech-air-100-argb","alimentation":"corsair-cx550-2023","systeme":"windows-11-famille"},
+ "pourquoi":"La DDR4 coûte bien moins cher que la DDR5. En restant sur la plateforme AM4, le budget part dans la carte graphique, là où il se voit à l'écran. Le Ryzen 5 5600 ne bride pas une RTX 5060 en 1080p, et son ventirad est fourni.",
+ "points":["Plateforme AM4 et DDR4 : le meilleur rapport prix/images du moment","RTX 5060 et DLSS 4 pour les jeux lourds","Boîtier livré avec quatre ventilateurs"]},
+
+{"id":"maligne","nom":"La Maligne","cible":"1080p élevé, et une plateforme qui évoluera","usage":"jeu","definition":"1080p","niveau":2,
+ "pieces":{"cpu":"r5-7500f","carte-mere":"gigabyte-b850m-aorus-elite-wifi6e","memoire":"kingston-fury-beast-32-6000-cl30","gpu":"sapphire-pulse-rx-9060-xt-16g","stockage":["lexar-nm790-1to"],"refroidissement":"thermalright-assassin-x-120-refined-se","boitier":"deepcool-ch360","alimentation":"corsair-rm650e-2025","systeme":"windows-11-famille"},
+ "pourquoi":"On démarre sur AM5 avec un Ryzen 5 7500F. Dans trois ans, un processeur 3D V-Cache se posera à sa place sans rien changer d'autre. La RX 9060 XT et ses 16 Go tiennent le 1080p sans réserve et le 1440p avec le FSR.",
+ "points":["Socket AM5 : le processeur se remplacera sans changer de carte mère","16 Go de mémoire vidéo, rare à ce niveau de prix","32 Go de DDR5-6000 CL30, le réglage idéal des Ryzen"]},
+
+{"id":"equilibree","nom":"L'Équilibrée","cible":"Le 1440p tous réglages élevés","usage":"jeu","definition":"1440p","niveau":3,"vedette":true,
+ "pieces":{"cpu":"r7-7700x3d","carte-mere":"msi-mag-b850-tomahawk-max-wifi","memoire":"gskill-flare-x5-32-6000-cl30","gpu":"sapphire-pulse-rx-9070-xt","stockage":["samsung-990-pro-2to"],"refroidissement":"thermalright-phantom-spirit-120-se","boitier":"lian-li-lancool-216","alimentation":"corsair-rm850x-2024","systeme":"windows-11-famille"},
+ "pourquoi":"Le duo le plus rentable pour le 1440p : un processeur 3D V-Cache qui ne bride rien, et une RX 9070 XT du niveau d'une RTX 5070 Ti hors ray tracing lourd. L'alimentation de 850 W laisse la place à une carte plus grosse dans quelques années.",
+ "points":["Ryzen 7 7700X3D : le 3D V-Cache huit cœurs le plus abordable","RX 9070 XT, 16 Go et FSR 4","Ventirad double tour silencieux, boîtier très bien ventilé"]},
+
+{"id":"e-sport","nom":"L'E-sport","cible":"240 images par seconde dans les jeux compétitifs","usage":"jeu","definition":"1080p","niveau":3,
+ "pieces":{"cpu":"r7-7800x3d","carte-mere":"msi-b850-gaming-plus-wifi","memoire":"gskill-flare-x5-32-6000-cl30","gpu":"asus-prime-rtx-5070-oc","stockage":["sandisk-optimus-gx-7100-1to"],"refroidissement":"thermalright-peerless-assassin-120-se","boitier":"lian-li-lancool-207","alimentation":"be-quiet-pure-power-13-m-750w","systeme":"windows-11-famille"},
+ "pourquoi":"Dans Valorant, Counter-Strike 2 ou Fortnite, c'est le processeur qui fait les images par seconde, pas la carte graphique. On met donc un 3D V-Cache et une carte raisonnable : de quoi alimenter un écran 240 Hz et plus.",
+ "points":["Ryzen 7 7800X3D : très haut débit d'images, peu de chaleur","RTX 5070 et Reflex pour une latence minimale","À associer à un écran 1080p ou 1440p de 240 Hz et plus"]},
+
+{"id":"sans-reglage","nom":"La Sans-Réglage","cible":"1440p tout à fond, ray tracing compris","usage":"jeu","definition":"1440p","niveau":4,
+ "pieces":{"cpu":"r7-9800x3d","carte-mere":"gigabyte-b850-aorus-elite-wifi7","memoire":"corsair-vengeance-32-6000-cl30","gpu":"asus-prime-rtx-5070-ti-oc","stockage":["sandisk-optimus-gx-pro-850x-2to"],"refroidissement":"thermalright-peerless-assassin-120-se","boitier":"fractal-north","alimentation":"seasonic-focus-gx-850-atx-3-2024","systeme":"windows-11-famille"},
+ "pourquoi":"Pour qui ne veut plus ouvrir le menu des options. Le 9800X3D est la référence en jeu, la RTX 5070 Ti apporte 16 Go, le DLSS 4 et une vraie aisance en ray tracing. En 4K, elle tient avec le DLSS.",
+ "points":["Ryzen 7 9800X3D, la référence en jeu","RTX 5070 Ti 16 Go : 1440p sans compromis, 4K avec DLSS","Fractal North : façade en bois, flux d'air sérieux"]},
+
+{"id":"silencieuse","nom":"La Silencieuse","cible":"1440p dans un bureau ou un salon, sans bruit","usage":"jeu","definition":"1440p","niveau":3,
+ "pieces":{"cpu":"r7-9700x","carte-mere":"asus-tuf-gaming-b850-plus-wifi","memoire":"corsair-vengeance-32-6000-cl30","gpu":"sapphire-pulse-rx-9070","stockage":["samsung-990-evo-plus-2to"],"refroidissement":"be-quiet-dark-rock-pro-5","boitier":"be-quiet-silent-base-802-window","alimentation":"be-quiet-straight-power-12-850w","systeme":"windows-11-famille"},
+ "pourquoi":"Des pièces choisies parce qu'elles chauffent peu : un Ryzen 7 à 65 W, une RX 9070 à 220 W. Dans un boîtier insonorisé, avec un gros ventirad qui tourne lentement, la machine se fait oublier même en jeu.",
+ "points":["Processeur 65 W et carte graphique 220 W : peu de chaleur à évacuer","Boîtier insonorisé et ventirad surdimensionné","Alimentation dont le ventilateur reste quasi inaudible"]},
+
+{"id":"blanche","nom":"La Blanche","cible":"1440p haut de gamme, tout en blanc","usage":"jeu","definition":"1440p","niveau":4,
+ "pieces":{"cpu":"r7-9800x3d","carte-mere":"gigabyte-b850-aorus-elite-wifi7-ice","memoire":"corsair-vengeance-rgb-32-6000-cl30-blanc","gpu":"gigabyte-rtx-5070-ti-eagle-oc-ice-sff","stockage":["samsung-990-pro-2to"],"refroidissement":"arctic-liquid-freezer-iii-360-a-rgb-blanc","boitier":"nzxt-h6-flow-blanc","alimentation":"seasonic-focus-gx-850-white-atx-3-2024","systeme":"windows-11-famille"},
+ "pourquoi":"Carte mère, mémoire, carte graphique, watercooling, boîtier, alimentation : tout est blanc, sans rien céder sur les performances. Le boîtier à double chambre range les câbles derrière la carte mère, la vitre panoramique fait le reste.",
+ "points":["Toutes les pièces visibles en blanc","Watercooling de 360 mm monté en haut du boîtier","Les performances de la Sans-Réglage"]},
+
+{"id":"compacte","nom":"La Compacte","cible":"Le 1440p haut de gamme dans 26 litres","usage":"jeu","definition":"1440p","niveau":4,
+ "pieces":{"cpu":"r7-7800x3d","carte-mere":"msi-mag-b850m-mortar-wifi","memoire":"gskill-flare-x5-32-6000-cl30","gpu":"asus-prime-rtx-5070-ti-oc","stockage":["samsung-990-pro-2to"],"refroidissement":"thermalright-peerless-assassin-120-se","boitier":"lian-li-a3-matx","alimentation":"corsair-rm850x-2024","ventilateur":[{"id":"arctic-p12-pwm-pst-lot-5","quantite":1}],"systeme":"windows-11-famille"},
+ "pourquoi":"Un boîtier micro-ATX de 26 litres qui accepte pourtant un ventirad double tour, une carte graphique de 30 cm et une alimentation standard. Le 7800X3D chauffe peu : c'est le processeur rêvé pour un petit volume.",
+ "points":["26 litres seulement, sans pièce exotique","Alimentation ATX classique, moins chère que le SFX","Cinq ventilateurs ajoutés : le boîtier est livré sans"]},
+
+{"id":"mini","nom":"La Mini","cible":"Jouer en 1440p avec une machine de 10 litres","usage":"jeu","definition":"1440p","niveau":3,
+ "pieces":{"cpu":"r5-9600x","carte-mere":"gigabyte-b850i-aorus-pro","memoire":"corsair-vengeance-32-6000-cl30","gpu":"nvidia-rtx-5070-fe","stockage":["samsung-990-pro-2to"],"refroidissement":"thermalright-axp120-x67","boitier":"fractal-terra","alimentation":"corsair-sf750-2024","systeme":"windows-11-famille"},
+ "pourquoi":"Dix litres : la taille d'une console. Tout y est choisi au millimètre, un Ryzen 5 de 65 W sous un ventirad de 67 mm, une RTX 5070 de 24 cm, une alimentation SFX. Le montage demande de la patience, c'est notre métier.",
+ "points":["Format Mini-ITX : se pose sur un bureau ou sous une télévision","Chaque pièce vérifiée au millimètre","Ryzen 5 9600X : sobre, donc facile à refroidir dans un petit volume"]},
+
+{"id":"studio","nom":"Le Studio","cible":"Jouer, monter, diffuser sur la même machine","usage":"creation","definition":"1440p","niveau":4,
+ "pieces":{"cpu":"ultra-7-270k-plus","carte-mere":"msi-mag-z890-tomahawk-wifi","memoire":"gskill-trident-z5-rgb-64-6400-cl32","gpu":"asus-tuf-rtx-5070-ti-oc","stockage":["samsung-990-pro-2to","lexar-nm790-4to"],"refroidissement":"arctic-liquid-freezer-iii-pro-360","boitier":"fractal-meshify-2","alimentation":"seasonic-focus-gx-1000-atx-3-2024","systeme":"windows-11-pro"},
+ "pourquoi":"Vingt-quatre cœurs pour l'export vidéo, le rendu et le streaming, à un prix que les Ryzen 9 n'approchent pas. La RTX 5070 Ti ajoute l'encodage NVENC et l'accélération des logiciels de création. 64 Go, parce que les logiciels de montage les utilisent vraiment.",
+ "points":["Core Ultra 7 270K Plus : 24 cœurs pour le travail lourd","Un SSD pour le système, un second de 4 To pour les rushs","Watercooling de 360 mm : le processeur peut dégager 250 W"]},
+
+{"id":"4k","nom":"La 4K","cible":"La 4K confortable, sans tout régler à la baisse","usage":"jeu","definition":"4K","niveau":5,
+ "pieces":{"cpu":"r7-9850x3d","carte-mere":"msi-mag-x870-tomahawk-wifi","memoire":"gskill-trident-z5-neo-rgb-32-6000-cl30","gpu":"msi-rtx-5080-gaming-trio-oc","stockage":["samsung-990-pro-2to"],"refroidissement":"arctic-liquid-freezer-iii-360","boitier":"lian-li-lancool-217","alimentation":"corsair-rm1000x-2024","systeme":"windows-11-famille"},
+ "pourquoi":"La RTX 5080 est la première carte qui rend la 4K confortable. On lui donne le processeur de jeu le plus rapide du moment, un watercooling de 360 mm pour le silence et un boîtier livré avec cinq ventilateurs.",
+ "points":["RTX 5080 : la 4K à 60 images par seconde et plus","Ryzen 7 9850X3D, le plus rapide en jeu","1000 W : l'alimentation ne travaillera jamais près de sa limite"]},
+
+{"id":"sans-limite","nom":"La Sans-Limite","cible":"La 4K à haute fréquence, et tout le reste","usage":"creation","definition":"4K","niveau":5,
+ "pieces":{"cpu":"r9-9950x3d","carte-mere":"asus-rog-strix-x870e-e-gaming-wifi","memoire":"gskill-trident-z5-neo-rgb-64-6000-cl30","gpu":"asus-tuf-rtx-5090-oc","stockage":["samsung-990-pro-4to"],"refroidissement":"arctic-liquid-freezer-iii-pro-420","boitier":"antec-flux-pro","alimentation":"corsair-hx1200i-2023","systeme":"windows-11-pro"},
+ "pourquoi":"Aucun compromis : la RTX 5090 pour la 4K à haute fréquence, seize cœurs 3D V-Cache pour jouer, monter et diffuser en même temps, 64 Go de mémoire. Le radiateur de 420 mm et les six ventilateurs du boîtier évacuent près de 900 W en charge.",
+ "points":["RTX 5090, 32 Go de mémoire vidéo","Ryzen 9 9950X3D : le jeu d'un 9800X3D, le calcul d'un 16 cœurs","Alimentation 1200 W de qualité référence"]},
+
+{"id":"familiale","nom":"La Familiale","cible":"Bureau, devoirs, films et petits jeux","usage":"bureau","definition":"1080p","niveau":1,
+ "pieces":{"cpu":"r5-8600g","carte-mere":"asrock-b650m-pro-rs-wifi","memoire":"kingston-fury-beast-16-6000-cl30","stockage":["kingston-nv3-1to"],"boitier":"deepcool-ch360","alimentation":"corsair-rm650e-2025","systeme":"windows-11-famille"},
+ "pourquoi":"La puce graphique du Ryzen 5 8600G fait tourner Minecraft, Fortnite ou Les Sims sans carte graphique. Le jour où l'envie de jouer plus sérieusement arrive, il suffit d'en ajouter une : l'alimentation est déjà prévue pour.",
+ "points":["Pas de carte graphique à acheter pour commencer","Évolutive : socket AM5 et alimentation de 650 W","Silencieuse et sobre au quotidien"]}
 ]

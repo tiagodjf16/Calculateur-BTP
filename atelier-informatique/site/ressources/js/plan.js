@@ -169,7 +169,7 @@
     legende.push({ n: 2, cat: 'Refroidissement', nom: froid ? froid.libelle : (cpu && cpu.ventirad ? cpu.ventirad : null), cote: froidTexte, sousNom: cpu ? cpu.libelle : null });
 
     /* limite de hauteur du ventirad dans la coupe */
-    if (hauteurMax !== null) {
+    if (hauteurMax !== null && !(froid && froid.type === 'aio')) {
       ajoute(coupe, { t: 'ligne', x1: xb - hauteurMax, y1: cy - 104, x2: xb - hauteurMax, y2: cy + 74, c: 'limite' });
       ajoute(coupe, { t: 'texte', x: xb - hauteurMax + 5, y: cy - 96, texte: 'maxi ' + hauteurMax, c: 'texte-limite' });
     }

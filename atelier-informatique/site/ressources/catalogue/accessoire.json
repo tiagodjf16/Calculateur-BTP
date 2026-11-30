@@ -1,0 +1,18 @@
+[
+{"id":"arctic-mx-6","marque":"Arctic","nom":"MX-6 (4 g)","type":"pate-thermique","details":"Pâte thermique non conductrice, tenue dans le temps éprouvée","gamme":1},
+{"id":"thermalright-tf7","marque":"Thermalright","nom":"TF7 (2 g)","type":"pate-thermique","details":"Pâte thermique performante à petit prix","gamme":1},
+{"id":"noctua-nt-h2","marque":"Noctua","nom":"NT-H2 (3,5 g)","type":"pate-thermique","details":"Pâte thermique haut de gamme, lingettes de nettoyage fournies","gamme":2},
+{"id":"thermal-grizzly-kryonaut","marque":"Thermal Grizzly","nom":"Kryonaut (1 g)","type":"pate-thermique","details":"Pâte thermique très conductrice, pour processeurs très chauds","gamme":2},
+{"id":"thermal-grizzly-duronaut","marque":"Thermal Grizzly","nom":"Duronaut (2 g)","type":"pate-thermique","details":"Pâte thermique conçue pour durer plusieurs années sans sécher","gamme":3},
+{"id":"thermal-grizzly-kryosheet","marque":"Thermal Grizzly","nom":"KryoSheet","type":"pate-thermique","details":"Feuille de graphène à la place de la pâte : ne sèche jamais, pose délicate","gamme":3},
+{"id":"tp-link-archer-tx55e","marque":"TP-Link","nom":"Archer TX55E","type":"reseau","details":"Carte PCIe Wi-Fi 6 et Bluetooth 5.2, antennes déportées","gamme":2},
+{"id":"tp-link-archer-tbe550e","marque":"TP-Link","nom":"Archer TBE550E","type":"reseau","details":"Carte PCIe Wi-Fi 7 tri-bande et Bluetooth 5.4","gamme":3},
+{"id":"tp-link-ub500","marque":"TP-Link","nom":"UB500","type":"reseau","details":"Clé USB Bluetooth 5.0 pour manette, casque ou souris","gamme":1},
+{"id":"deepcool-gh-01-a-rgb","marque":"DeepCool","nom":"GH-01 A-RGB","type":"support-gpu","details":"Support réglable qui empêche une carte graphique lourde de s'affaisser","gamme":1},
+{"id":"cooler-master-elv8","marque":"Cooler Master","nom":"ELV8","type":"support-gpu","details":"Support de carte graphique universel, éclairage ARGB","gamme":2},
+{"id":"lian-li-strimer-plus-v2-24","marque":"Lian Li","nom":"Strimer Plus V2 24 broches","type":"cable","details":"Rallonge lumineuse ARGB pour le câble d'alimentation de la carte mère","gamme":3},
+{"id":"corsair-premium-sleeved-kit","marque":"Corsair","nom":"Kit de câbles gainés Premium Type 5","type":"cable","details":"Câbles gainés un à un pour alimentations Corsair, plusieurs coloris","gamme":3,"note":"Uniquement avec une alimentation Corsair compatible Type 5"},
+{"id":"arctic-case-fan-hub","marque":"Arctic","nom":"Case Fan Hub","type":"controleur","details":"Répartiteur pour dix ventilateurs PWM, alimentation SATA","gamme":1},
+{"id":"deepcool-sc790","marque":"DeepCool","nom":"SC790","type":"controleur","details":"Répartiteur deux en un : six ventilateurs PWM et six éclairages ARGB","gamme":1},
+{"id":"cooler-master-riser-pcie-4-200","marque":"Cooler Master","nom":"Riser PCIe 4.0 x16 (200 mm)","type":"divers","details":"Nappe pour monter la carte graphique à la verticale","gamme":2}
+]

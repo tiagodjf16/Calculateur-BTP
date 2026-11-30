@@ -49,14 +49,17 @@ function debit_autorise($famille, $max, $fenetre)
     });
 }
 
-/* Pièges anti-robots communs aux formulaires publics. */
+/* Piège anti-robots : un champ invisible qu'un humain ne remplit jamais. */
 function ressemble_a_un_robot(array $corps)
 {
-    if (!empty($corps['site_web'])) {
-        return true; /* champ invisible qu'un humain ne remplit pas */
-    }
+    return !empty($corps['site_web']);
+}
+
+/* Formulaire validé en moins de trois secondes : presque toujours un robot, parfois un humain très pressé. */
+function envoi_trop_rapide(array $corps)
+{
     $duree = (int) ($corps['duree'] ?? 0);
-    return $duree > 0 && $duree < 3000; /* formulaire validé en moins de trois secondes */
+    return $duree > 0 && $duree < 3000;
 }
 
 /* ---------- espace privé ---------- */

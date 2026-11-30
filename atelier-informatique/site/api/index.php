@@ -98,6 +98,9 @@ switch ($action) {
         if (ressemble_a_un_robot($corps)) {
             repondre(['ok' => true, 'reservation' => null]); /* on laisse croire au robot que tout va bien */
         }
+        if (envoi_trop_rapide($corps)) {
+            refuser('Envoi trop rapide. Patientez quelques secondes, puis validez de nouveau.', 429);
+        }
         if (!debit_autorise('reserver', 6, 3600)) {
             refuser('Trop de demandes en peu de temps. Réessayez dans une heure ou appelez-nous.', 429);
         }
@@ -142,6 +145,9 @@ switch ($action) {
         $corps = corps_json();
         if (ressemble_a_un_robot($corps)) {
             repondre(['ok' => true, 'ref' => null]);
+        }
+        if (envoi_trop_rapide($corps)) {
+            refuser('Envoi trop rapide. Patientez quelques secondes, puis validez de nouveau.', 429);
         }
         if (!debit_autorise('demande', 8, 3600)) {
             refuser('Trop de messages en peu de temps. Réessayez dans une heure.', 429);
