@@ -1507,7 +1507,7 @@ body.sur-joueur:not(.sur-espace):not(.sur-portail):not(.sur-connexion){padding-b
 .ac-roster-ajout > summary{cursor:pointer;font:700 15px var(--f-ui);color:var(--f-txt);padding:4px 0}
 .ac-roster-ajout .eff-cherche{margin:10px 0}
 .ac-roster-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;max-height:420px;overflow:auto}
-.ac-choix{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-radius:4px;background:var(--f-panel-3);cursor:pointer;font:500 14.5px var(--f-ui);color:var(--f-txt)}
+.ac-choix{display:flex!important;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-radius:4px;background:var(--f-panel-3);cursor:pointer;font:500 14.5px var(--f-ui)!important;color:var(--f-txt)!important;text-transform:none!important;letter-spacing:0!important}
 .ac-choix[hidden]{display:none}
 .ac-choix input{width:18px;height:18px;accent-color:#16A34A;flex:none}
 .ac-choix span{flex:1;min-width:0}
