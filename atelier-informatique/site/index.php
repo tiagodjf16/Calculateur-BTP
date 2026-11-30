@@ -51,9 +51,15 @@ $lignesPrestations = [
             </div>
           </div>
         </div>
-        <div class="hero__visuel">
-          <div class="hero__photo">
-            <?= image('atelier', '', ['tailles' => '(max-width: 960px) 100vw, 42vw', 'largeurs' => [640, 1024, 1600], 'prioritaire' => true]) ?>
+        <div class="hero__visuel nuit plan-fond">
+          <div class="tableau" data-tableau-depots>
+            <div class="tableau__tete">
+              <p class="libelle">Agenda des dépôts</p>
+              <p class="tableau__legende"><span><i class="tableau__case tableau__case--libre"></i> libre</span><span><i class="tableau__case"></i> pris</span></p>
+            </div>
+            <div class="tableau__jours" data-jours aria-live="polite">
+              <p class="tableau__attente">Sept prochains jours</p>
+            </div>
           </div>
           <a class="hero__repere" <?= lien('reservation/') ?> data-prochain-creneau>
             <span class="hero__repere-titre">Prochain dépôt possible</span>

@@ -173,6 +173,54 @@
     });
   }
 
+  /* ---------- agenda de la page d'accueil : les sept prochains jours, créneau par créneau ---------- */
+  function tableauDepots(racine) {
+    var bloc = racine.querySelector('[data-tableau-depots]');
+    if (!bloc) { return; }
+    var zone = bloc.querySelector('[data-jours]');
+    var depart = A.maintenantAtelier().date;
+    var fin = A.iso(new Date(A.date(depart).getTime() + 6 * 86400000));
+    A.api('creneaux', { params: { du: depart, au: fin } }).then(function (rep) {
+      if (!rep.ok) { return; }
+      var auj = rep.aujourdhui || depart;
+      var isos = Object.keys(rep.jours).sort().filter(function (iso) { return iso >= auj; });
+      var mini = 1440, maxi = 0, pas = (A.reglages.reservation && A.reglages.reservation.dureeCreneau) || 30;
+      isos.forEach(function (iso) {
+        rep.jours[iso].creneaux.forEach(function (c) {
+          var m = +c.h.slice(0, 2) * 60 + +c.h.slice(3);
+          mini = Math.min(mini, m); maxi = Math.max(maxi, m);
+        });
+      });
+      if (maxi < mini) { zone.innerHTML = '<p class="tableau__attente">Aucun créneau ouvert cette semaine.</p>'; return; }
+      var rangs = Math.round((maxi - mini) / pas) + 1;
+      var heures = '';
+      for (var hh = Math.ceil(mini / 60); hh * 60 <= maxi; hh++) {
+        if ((hh * 60 - mini) % pas === 0) { heures += '<span style="grid-row:' + ((hh * 60 - mini) / pas + 1) + '">' + hh + ' h</span>'; }
+      }
+      var h = '<div class="tableau__marge" aria-hidden="true"><div class="tableau__heures" style="grid-template-rows:repeat(' + rangs + ',1fr)">' + heures + '</div><span class="tableau__pied">libres</span></div>';
+      isos.forEach(function (iso) {
+        var jour = rep.jours[iso], d = A.date(iso);
+        var libres = jour.creneaux.filter(function (c) { return c.libre; }).length;
+        var cases = jour.creneaux.map(function (c) {
+          var m = +c.h.slice(0, 2) * 60 + +c.h.slice(3);
+          return '<i class="tableau__case' + (c.libre ? ' tableau__case--libre' : '') + '" style="grid-row:' + (Math.round((m - mini) / pas) + 1) + '"></i>';
+        }).join('');
+        var pied = jour.ferme && !jour.creneaux.length ? 'fermé' : (libres ? String(libres) : (iso === auj ? 'trop tard' : 'complet'));
+        var dit = jour.ferme && !jour.creneaux.length ? 'fermé' : (libres ? libres + (libres > 1 ? ' créneaux libres' : ' créneau libre') : (iso === auj ? 'trop tard pour aujourd\'hui' : 'complet'));
+        var contenu = '<span class="tableau__nom">' + JOURS[d.getDay()].slice(0, 3) + '</span><span class="tableau__numero">' + d.getDate() + '</span>'
+          + '<span class="tableau__colonne" style="grid-template-rows:repeat(' + rangs + ',1fr)">' + cases + '</span><span class="tableau__pied' + (libres ? ' tableau__pied--libre' : '') + '">' + pied + '</span>';
+        var libelle = A.dateLongue(iso) + ' : ' + dit;
+        if (libres) {
+          var lienJour = A.mode === 'apercu' ? 'href="#reservation" data-params=\'' + JSON.stringify({ jour: iso }) + '\'' : 'href="' + A.adresse('reservation/', { jour: iso }) + '"';
+          h += '<a class="tableau__jour" ' + lienJour + ' aria-label="' + A.echapper(libelle) + '">' + contenu + '</a>';
+        } else {
+          h += '<div class="tableau__jour tableau__jour--ferme" aria-label="' + A.echapper(libelle) + '">' + contenu + '</div>';
+        }
+      });
+      zone.innerHTML = h;
+    });
+  }
+
   /* ---------- plan de montage de démonstration (accueil, PC sur mesure) ---------- */
   function plansDemo(racine) {
     if (!A.plan) { return; }
@@ -242,6 +290,7 @@
     if (!racine) { return; }
     symptomes(racine);
     prochainCreneau(racine);
+    tableauDepots(racine);
     plansDemo(racine);
     formulaires(racine);
     var id = racine.getAttribute('data-page');

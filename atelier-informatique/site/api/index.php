@@ -69,7 +69,8 @@ function reservation_publique(array $res)
         'nom' => $res['nom'],
         'email' => $res['email'],
         'statut' => $res['statut'],
-        'lieu' => lieu_de_depot(),
+        'lieu' => reglage('entreprise.ville') . ' (' . reglage('entreprise.codePostal') . ')',
+        'lieuDetail' => reglage('entreprise.adresse') !== '' ? reglage('entreprise.adresse') : 'Adresse exacte donnée à la confirmation',
     ];
 }
 

@@ -44,11 +44,29 @@ async function lancerServeur(extraEnv = {}) {
   return { port, base: `http://127.0.0.1:${port}`, journal, arreter: () => php.kill('SIGTERM') };
 }
 
+/* Sert le dossier apercu/ tel quel, avec les mêmes restrictions qu'une page de démonstration publiée. */
+async function lancerStatique() {
+  const http = require('node:http');
+  const dossier = path.join(RACINE, 'apercu');
+  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png' };
+  const serveur = http.createServer((req, res) => {
+    const chemin = decodeURIComponent(req.url.split('?')[0]);
+    const fichier = path.join(dossier, chemin === '/' ? 'index.html' : chemin);
+    if (!fichier.startsWith(dossier) || !fs.existsSync(fichier) || fs.statSync(fichier).isDirectory()) { res.writeHead(404); res.end('absent'); return; }
+    res.writeHead(200, { 'Content-Type': types[path.extname(fichier)] || 'application/octet-stream',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'" });
+    fs.createReadStream(fichier).pipe(res);
+  });
+  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+  const port = serveur.address().port;
+  return { port, base: `http://127.0.0.1:${port}`, journal: [], arreter: () => serveur.close() };
+}
+
 async function principal() {
   const cibles = process.argv.slice(2);
   if (!cibles.length) { console.error('Indiquez au moins une cible, ex. "accueil:/:1440"'); process.exit(2); }
   fs.mkdirSync(SORTIE, { recursive: true });
-  const serveur = await lancerServeur();
+  const serveur = process.env.APERCU ? await lancerStatique() : await lancerServeur();
   const navigateur = await chromium.launch();
   const script = process.env.SCRIPT ? require(path.resolve(process.env.SCRIPT)) : null;
   let erreurs = 0;
@@ -90,5 +108,5 @@ async function principal() {
   console.log(`Images dans ${SORTIE}${erreurs ? ` — ${erreurs} anomalie(s)` : ''}`);
 }
 
-module.exports = { lancerServeur, RACINE };
+module.exports = { lancerServeur, lancerStatique, RACINE };
 if (require.main === module) principal().catch((e) => { console.error(e); process.exit(1); });

@@ -1,2 +1,5 @@
 .essais/
+.essais-apercu.json
+apercu/
 node_modules/
+outils/originaux/
