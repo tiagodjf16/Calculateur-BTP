@@ -296,6 +296,20 @@ html = html.replace(PERMIS, "const permis = m => (autor.includes(m.equipe) || au
 # a coach given one team of a category (U15 · 2): the category for players and trainings, the team for matches and compos
 html = sub_once("  const liste = (p && Array.isArray(p.equipes) && p.equipes.length) ? p.equipes.filter(n => toutesEquipes().includes(n)) : null;",
                 "  const liste = (p && Array.isArray(p.equipes) && p.equipes.length) ? [...new Set(p.equipes.map(n => window.ACCES_COACH ? ACCES_COACH.categorieDe(n) : n))].filter(n => toutesEquipes().includes(n)) : null;   // « U15 · 2 » : la catégorie U15", html, "acces-categorie")
+# compos carry their team's name (U15 · 2…): editor (computer and phone), compos list, public compos page, player's compos tab
+NOMC = "(window.ACCES_COACH ? ACCES_COACH.nomEquipeCompo(c) : c.equipe)"
+html = sub_once("  const matchsEq = S.matchs.filter(m => m.equipe === c.equipe && !joue(m)).sort((a, b) => a.date.localeCompare(b.date));",
+                "  const matchsEq = S.matchs.filter(m => m.equipe === c.equipe && !joue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))).sort((a, b) => a.date.localeCompare(b.date));   // les matchs de son équipe", html, "compo-matchs-tel")
+html = sub_once('      <div class="cp-corps"><b>${esc(c.equipe)} <span>contre</span> ${esc(c.adv || "?")}</b>',
+                '      <div class="cp-corps"><b>${esc(' + NOMC + ')} <span>contre</span> ${esc(c.adv || "?")}</b>', html, "compo-nom-liste")
+html = sub_once('      ${o.equipe ? `<span class="fc-eq">${esc(c.equipe)}</span>` : ""}',
+                '      ${o.equipe ? `<span class="fc-eq">${esc(' + NOMC + ')}</span>` : ""}', html, "compo-nom-fiche")
+html = sub_once("  const eqs = [...new Set(pub.map(c => c.equipe))].sort((a,b) => ORDRE_EQ(a).localeCompare(ORDRE_EQ(b)));",
+                "  const eqs = [...new Set(pub.map(c => " + NOMC + "))].sort((a,b) => ORDRE_EQ(a).localeCompare(ORDRE_EQ(b)) || a.localeCompare(b));   // U15 · R2, U15 · 2, U15 · 3…", html, "compos-publiques-equipes")
+html = sub_once("  const l = pub.filter(c => c.equipe === S.filtreCompos);",
+                "  const l = pub.filter(c => " + NOMC + " === S.filtreCompos);", html, "compos-publiques-filtre")
+html = sub_once("""    .sort((a,b) => (a.date||"").localeCompare(b.date||""))[0];""",
+                """    .sort((a,b) => ((b.convoquesListe || []).some(j => j && j.nom === moi) - (a.convoquesListe || []).some(j => j && j.nom === moi)) || (a.date||"").localeCompare(b.date||""))[0];   // d'abord la compo où il est convoqué""", html, "compo-joueur")
 # « compo à faire »: a compo tied to a match only counts for that match (U15 R2 having its compo no longer hides U15 2's)
 AFAIRE = "S.compos.some(c => c.equipe === m.equipe && c.date === m.date)"
 assert html.count(AFAIRE) == 2, "acces-afaire"

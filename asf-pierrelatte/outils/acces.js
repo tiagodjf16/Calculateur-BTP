@@ -8,6 +8,7 @@
      le coche pour lui ; un onglet que le bureau a coché pour ce coach reste ouvert ;
    - Effectifs : l'import du fichier Footclubs (il range les licences dans toutes les équipes du club) est réservé au bureau ;
    - Accès et rôles : les coachs sans équipe sont signalés ; créer un coach demande son équipe ;
+   - une compo porte le nom de son équipe (U15 · 2) : éditeur, liste des compos, page publique des compos (un choix par équipe) ;
    - catégories à plusieurs équipes (U13 · D1 à D4, U15 · R2, 2 et 3, U17 · D2 et 2) : le bureau peut cocher l'équipe du coach ;
      il voit alors tous les joueurs de la catégorie (effectif, entraînements, licences), mais seulement les matchs et les
      compos de son équipe (accueil, Compos, Entraînements).
@@ -84,12 +85,21 @@
   };
   const nomOng = k => { try { return nomOnglet(k); } catch(e){ return k; } };
 
+  /* le nom d'équipe d'une compo : l'équipe de son match (U15 · 2), sinon celui enregistré avec la compo, sinon la catégorie */
+  const nomEquipeCompo = c => {
+    if (!c) return "";
+    const m = c.matchId ? (S.matchs || []).find(x => x.id === c.matchId) : null;
+    if (m){ const d = eqDeM(m); if (d && d !== m.equipe && categorieDe(d) === c.equipe) return d; }
+    return (c.equipeNom && categorieDe(c.equipeNom) === c.equipe) ? c.equipeNom : (c.equipe || "");
+  };
+
   window.ACCES_COACH = {
     optIn: OPT,
     coachSeul,
     categorieDe,
     matchPermis,
     sousEquipes,
+    nomEquipeCompo,
     /* les onglets à cocher un par un, pour le compte dont la fenêtre « Accès » est ouverte */
     optInPour(id){ const c = (S.comptes || []).find(x => String(x.id) === String(id)); return c && c.role !== "bureau" ? OPT : []; },
     /* appelé par ongletsVisibles() : les onglets d'un coach suivent ses équipes */
@@ -140,6 +150,36 @@
       return ONG.transformer(h, r => { r.querySelectorAll("[data-pres-m]").forEach(a => { const m = (S.matchs || []).find(x => x.id === a.dataset.presM); if (m && !matchPermis(m)) a.remove(); }); });
     };
   }
+
+  /* une compo commence avec l'équipe du coach (U15 · 2) ; l'éditeur l'affiche ; elle est enregistrée avec la compo */
+  if (typeof window.nouvelleCompo === "function"){
+    const avantNC = window.nouvelleCompo;
+    window.nouvelleCompo = function(){
+      const c = avantNC.apply(this, arguments);
+      try { if (c && coachSeul()){ const l = mesChoix().filter(n => estSous(n) && categorieDe(n) === c.equipe); if (l.length === 1) c.equipeNom = l[0]; } } catch(e){}
+      return c;
+    };
+  }
+  if (typeof window.enregistrerCompo === "function"){
+    const avantEC = window.enregistrerCompo;
+    window.enregistrerCompo = function(){
+      try { const c = S.ui.compo; if (c){ const n = nomEquipeCompo(c); if (n && n !== c.equipe) c.equipeNom = n; else delete c.equipeNom; } } catch(e){}
+      return avantEC.apply(this, arguments);
+    };
+  }
+  const nommerEditeur = h => {
+    const c = S.ui.compo, n = nomEquipeCompo(c);
+    if (!c || !n || n === c.equipe || typeof ONG === "undefined") return h;
+    return ONG.transformer(h, r => {
+      r.querySelectorAll('select[data-c="equipe"] option').forEach(o => { if (o.value === c.equipe || (!o.value && o.textContent.trim() === c.equipe)) o.textContent = n; });
+      const t = r.querySelector(".mb-tete > b"); if (t && t.textContent.trim() === c.equipe) t.textContent = n;
+    });
+  };
+  ["panCompoEditeur", "panCompoMobile"].forEach(k => {
+    if (typeof window[k] !== "function") return;
+    const avant = window[k];
+    window[k] = function(){ const h = avant.apply(this, arguments); try { return nommerEditeur(h); } catch(e){ return h; } };
+  });
 
   /* un coach sans équipe : un message à la place des onglets d'équipe */
   const vide = () => {
@@ -276,14 +316,18 @@
       const h = avantMA.apply(this, arguments);
       try {
         const c = (S.comptes || []).find(x => String(x.id) === String(S.ui.cptAcces));
-        if (!c || !estCoachCompte(c)) return h;
+        if (!c || c.role === "joueur") return h;                                // coachs et bureau : les mêmes cases d'équipes
+        const coach = estCoachCompte(c);
         let pq = null; try { pq = permsDe(c.id); } catch(e){}
         const choix = pq && Array.isArray(pq.equipes) ? pq.equipes : [];
         const subs = sousEquipes();
         return ONG.transformer(h, r => {
           const q = r.querySelector(".bloc-equipes .quoi");
-          if (q) q.insertAdjacentHTML("beforeend", ` <b class="ac-note-eq">Il ne voit que les joueurs de ces équipes ; sans équipe cochée, il n'en voit aucun.</b>`
-            + (subs.size ? `<span class="ac-note-sous">${H([...subs.keys()].join(", "))} : coche l'équipe du coach (1, 2, 3…). Il verra tous les joueurs de la catégorie, mais seulement les matchs et les compos de son équipe.</span>` : ""));
+          if (q) q.insertAdjacentHTML("beforeend", coach
+            ? ` <b class="ac-note-eq">Il ne voit que les joueurs de ces équipes ; sans équipe cochée, il n'en voit aucun.</b>`
+              + (subs.size ? `<span class="ac-note-sous">${H([...subs.keys()].join(", "))} : coche l'équipe du coach (1, 2, 3…). Il verra tous les joueurs de la catégorie, mais seulement les matchs et les compos de son équipe.</span>` : "")
+            : ` <b class="ac-note-eq">Un membre du bureau voit toutes les équipes. S'il en coche, il ne voit que celles-là dans Compos, Entraînements et Effectifs.</b>`
+              + (subs.size ? `<span class="ac-note-sous">${H([...subs.keys()].join(", "))} : coche toute la catégorie, ou seulement son équipe (1, 2, 3…).</span>` : ""));
           r.querySelectorAll(".eq-cases input[data-eq-perm]").forEach(i => {
             const cat = i.dataset.eqPerm, l = subs.get(cat); if (!l) return;
             const lab = i.closest("label"); if (!lab) return;
@@ -291,11 +335,14 @@
             const grp = document.createElement("div"); grp.className = "ac-grp"; lab.before(grp); grp.appendChild(lab);
             grp.insertAdjacentHTML("beforeend", `<span class="ac-ou">ou son équipe :</span>${l.map(n => `<label class="eq-case ac-sous"><input type="checkbox" data-eq-perm="${H(n)}" data-cpt-id="${H(c.id)}" ${choix.includes(n) ? "checked" : ""}><span>${H(n)}</span></label>`).join("")}`);
           });
-          const st = r.querySelector('input[data-perm="stages"]'), sm = st && st.closest("label") && st.closest("label").querySelector("small");
+          const st = coach && r.querySelector('input[data-perm="stages"]'), sm = st && st.closest("label") && st.closest("label").querySelector("small");
           if (sm) sm.insertAdjacentHTML("beforeend", `<em class="ac-note"> · coordonnées des familles : à cocher seulement pour qui organise le stage</em>`);
         });
       } catch(e){ return h; }
     };
   }
+  // des écrans peuvent avoir été dessinés avant ce module (données arrivées pendant le chargement de la page) : on les refait
+  try { if (S.db && typeof rendrePublic === "function") rendrePublic(); } catch(e){}
+  try { if (S.db && location.hash === "#espace" && typeof rendreEspace === "function") rendreEspace(); } catch(e){}
 })();
 </script>
