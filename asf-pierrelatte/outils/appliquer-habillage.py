@@ -1,10 +1,11 @@
 """Assemble the app-style (myFFF 2026-like) version of the ASF Pierrelatte site from the original upload.
 
-Usage: python3 build10.py <original.html> <tete.css> <tard.css> <appli.js> <faits.js> <favori-faits.js> <tournoi.js> <output.html> [--test]
+Usage: python3 build11.py <original.html> <tete.css> <tard.css> <appli.js> <faits.js> <favori-faits.js> <tournoi.js> <presences.js> <output.html> [--test]
   tete.css : replaces the /*HABILLAGE-CSS*/ block of the head stylesheet (public site, first paint)
   tard.css : <style> added at the end of <body>, after every module (member spaces, module overrides)
   appli.js : <script> added at the end of <body> (intro, club tabs, Matchs of the weekend, teams, match events)
   tournoi.js : <script> added after it (tournament pages #tournoi/<id> with team choice and schedule, QR code, poster)
+  presences.js : <script> added last (player « À venir » with one-tap answers, coach attendance lists, relaunch, weekly summary)
 --test : runs offline with the built-in data (API set to "") and skips the intro unless the URL has ?intro.
 """
 import datetime
@@ -13,7 +14,7 @@ import hashlib
 import re
 import sys
 
-src, tete_path, tard_path, js_path, faits_path, favori_path, tournoi_path, out = sys.argv[1:9]
+src, tete_path, tard_path, js_path, faits_path, favori_path, tournoi_path, presences_path, out = sys.argv[1:10]
 test = "--test" in sys.argv
 html = open(src, encoding="utf-8").read()
 tete = open(tete_path, encoding="utf-8").read().strip()
@@ -21,6 +22,7 @@ tard = open(tard_path, encoding="utf-8").read().strip()
 appli = open(js_path, encoding="utf-8").read().strip()
 faits = open(faits_path, encoding="utf-8").read().strip()
 tournoi = open(tournoi_path, encoding="utf-8").read().strip()
+presences = open(presences_path, encoding="utf-8").read().strip()
 
 # the « Faits de match ASF » bookmark: one line (no // comments allowed), injected as a JS string in the faits module
 favori = open(favori_path, encoding="utf-8").read()
@@ -252,6 +254,18 @@ html = sub_once('matchs: T.poules.flatMap((p,i) => genererPoule(p,i)), publie: t
                 '  try { if (window.ASF_TOURNOI && ASF_TOURNOI.programmer) ASF_TOURNOI.programmer(doc, T); } catch(e){}   // poule A, poule B… et les horaires',
                 html, "tournoi-programme")
 
+# 10e) ATTENDANCE: each training / match card of « Entraînements » says which session it is (presences.js lists the names there)
+html = sub_once('if (e.t === "ent") return `<article class="ent-carte ${passe ? "passe" : ""}">${date}',
+                'if (e.t === "ent") return `<article class="ent-carte ${passe ? "passe" : ""}" data-pres-cle="${esc(e.x.cle)}">${date}', html, "pres-ent")
+html = sub_once('return `<article class="ent-carte ent-match ${passe ? "passe" : ""}">${date}',
+                'return `<article class="ent-carte ent-match ${passe ? "passe" : ""}" data-pres-m="${esc(m.id)}">${date}', html, "pres-match")
+html = sub_once('<li>Les flèches ‹ › changent de semaine. « Voir les réponses » montre qui vient.</li></ol>`;',
+                '<li>Sur chaque séance et chaque match : les présents, les absents (avec leur motif) et ceux qui n\'ont pas répondu. <b>« Relancer »</b> leur écrit dans le groupe de l\'équipe.</li>'
+                '<li>Les flèches ‹ › changent de semaine.</li></ol>`;', html, "aide-ent")
+# the player space portal card describes the new tab
+html = sub_once('["Match du week-end et disponibilité","Compo et convocation","Entraînements et présences","Résultats, calendrier et classement"]',
+                '["À venir : présent ou absent en un geste","Convocations et compos","Messages de l\'équipe","Résultats, calendrier et classement"]', html, "porte-joueur")
+
 # 11) floating bottom bar with app-style outline icons (same links, ids and labels)
 ts = html.index('<nav class="tabbar" aria-label="Navigation mobile">')
 te = html.index("</nav>", ts) + len("</nav>")
@@ -282,7 +296,7 @@ html = html[:ss] + html[ss:se].replace("#7FB0FF", "#C9B07F").replace("#CFAE78", 
 
 # 14) late stylesheet + small script, after every module
 last_body = html.rindex("</body>")  # the page's own closing tag (others live inside JS templates)
-html = html[:last_body] + '<style id="appli-tard">\n' + tard + "\n</style>\n" + appli + "\n" + faits + "\n" + tournoi + "\n" + html[last_body:]
+html = html[:last_body] + '<style id="appli-tard">\n' + tard + "\n</style>\n" + appli + "\n" + faits + "\n" + tournoi + "\n" + presences + "\n" + html[last_body:]
 
 # 15) new version stamp, so open pages and installed apps show the "mise à jour" banner
 stamp = hashlib.sha1(html.encode("utf-8")).hexdigest()[:12]
