@@ -156,7 +156,7 @@
     const avantNC = window.nouvelleCompo;
     window.nouvelleCompo = function(){
       const c = avantNC.apply(this, arguments);
-      try { if (c && coachSeul()){ const l = mesChoix().filter(n => estSous(n) && categorieDe(n) === c.equipe); if (l.length === 1) c.equipeNom = l[0]; } } catch(e){}
+      try { if (c){ const l = mesChoix().filter(n => estSous(n) && categorieDe(n) === c.equipe); if (l.length === 1) c.equipeNom = l[0]; } } catch(e){}   // coach ou bureau : l'équipe qui lui est cochée
       return c;
     };
   }
