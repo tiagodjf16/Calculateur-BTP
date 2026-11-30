@@ -32,7 +32,7 @@ $intros = [
         <h1 class="titre-1">Le prix avant le travail</h1>
       </div>
       <div class="pile">
-        <p class="chapeau">Voici ce que coûte la main-d'œuvre. Pour tout le reste, vous recevez un devis que vous acceptez ou non. Aucune intervention ne démarre avant.</p>
+        <p class="chapeau"><?= tarifs_renseignes() ? 'Voici ce que coûte la main-d\'œuvre. Pour tout le reste, vous' : 'Chaque intervention est chiffrée avant d\'être faite : vous' ?> recevez un devis que vous acceptez ou non. Aucune intervention ne démarre avant.</p>
         <p class="mention"><?= e(mention_prix()) ?></p>
       </div>
     </div>

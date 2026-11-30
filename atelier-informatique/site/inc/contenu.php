@@ -150,6 +150,20 @@ function ligne_tarif($id)
     return null;
 }
 
+/* Nombre de lignes de la grille qui portent un prix. */
+function tarifs_renseignes()
+{
+    $n = 0;
+    foreach (tarifs() as $groupe) {
+        foreach ($groupe['lignes'] as $ligne) {
+            if ($ligne['prix'] !== null && $ligne['mode'] !== 'devis') {
+                $n++;
+            }
+        }
+    }
+    return $n;
+}
+
 /* Plus petit prix renseigné d'une famille, pour afficher « dès … » sur les pages. */
 function prix_plancher($idGroupe)
 {

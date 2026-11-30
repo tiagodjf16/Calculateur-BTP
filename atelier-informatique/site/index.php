@@ -133,7 +133,7 @@ $lignesPrestations = [
           <p class="libelle">Prestations</p>
           <h2 class="titre-2" id="titre-prestations">Ce qu'on fait à l'atelier</h2>
         </div>
-        <p class="chapeau">Tous les tarifs sont affichés. Un doute sur ce qu'il vous faut&nbsp;? Réservez un diagnostic, on vous dira quoi faire et pour combien.</p>
+        <p class="chapeau"><?= tarifs_renseignes() ? 'Les tarifs sont affichés. ' : '' ?>Un doute sur ce qu'il vous faut&nbsp;? Réservez un diagnostic&nbsp;: on vous dira quoi faire et pour combien, avant de commencer.</p>
       </header>
       <div class="prestations">
 <?php foreach ($lignesPrestations as $p):
