@@ -1,0 +1,15 @@
+[
+{"id":"cpu","nom":"Processeur","pluriel":"Processeurs","icone":"cpu","requis":true,"multiple":false,"aide":"Le cerveau de la machine. En jeu, il fixe le nombre d'images par seconde maximal que la carte graphique pourra afficher."},
+{"id":"carte-mere","nom":"Carte mère","pluriel":"Cartes mères","icone":"carte-mere","requis":true,"multiple":false,"aide":"Elle doit avoir le même socket que le processeur. Son format décide de la taille du boîtier."},
+{"id":"memoire","nom":"Mémoire","pluriel":"Mémoire vive","icone":"memoire","requis":true,"multiple":false,"aide":"Toujours par paire de barrettes. 32 Go est le bon volume pour jouer aujourd'hui, 16 Go reste possible à petit budget."},
+{"id":"gpu","nom":"Carte graphique","pluriel":"Cartes graphiques","icone":"gpu","requis":false,"multiple":false,"aide":"La pièce qui compte le plus en jeu. On la choisit d'après la définition de l'écran."},
+{"id":"stockage","nom":"Stockage","pluriel":"Stockage","icone":"stockage","requis":true,"multiple":true,"max":4,"aide":"Un SSD NVMe pour le système et les jeux, éventuellement un second disque pour les fichiers."},
+{"id":"refroidissement","nom":"Refroidissement","pluriel":"Refroidissement du processeur","icone":"refroidissement","requis":false,"multiple":false,"aide":"Ventirad ou watercooling tout-en-un, à dimensionner selon la chaleur dégagée par le processeur."},
+{"id":"boitier","nom":"Boîtier","pluriel":"Boîtiers","icone":"boitier","requis":true,"multiple":false,"aide":"Il doit accepter le format de la carte mère, la longueur de la carte graphique et la hauteur du ventirad."},
+{"id":"alimentation","nom":"Alimentation","pluriel":"Alimentations","icone":"alimentation","requis":true,"multiple":false,"aide":"On ne fait pas d'économie ici : une bonne alimentation protège tout le reste pendant dix ans."},
+{"id":"ventilateur","nom":"Ventilateurs","pluriel":"Ventilateurs de boîtier","icone":"ventilateur","requis":false,"multiple":true,"max":4,"quantite":true,"aide":"En complément de ceux fournis avec le boîtier, pour un flux d'air équilibré."},
+{"id":"systeme","nom":"Système","pluriel":"Système d'exploitation","icone":"systeme","requis":false,"multiple":false,"aide":"Installé, activé et mis à jour à l'atelier, ou laissé à vos soins."},
+{"id":"ecran","nom":"Écran","pluriel":"Écrans","icone":"ecran","requis":false,"multiple":true,"max":3,"aide":"Sa définition et sa fréquence disent quelle carte graphique il vous faut."},
+{"id":"peripherique","nom":"Périphériques","pluriel":"Périphériques","icone":"peripherique","requis":false,"multiple":true,"max":8,"aide":"Clavier, souris, casque, micro…"},
+{"id":"accessoire","nom":"Accessoires","pluriel":"Accessoires","icone":"accessoire","requis":false,"multiple":true,"max":6,"aide":"Pâte thermique, carte Wi-Fi, support de carte graphique, câbles gainés…"}
+]

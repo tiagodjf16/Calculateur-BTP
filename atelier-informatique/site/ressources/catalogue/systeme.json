@@ -1,0 +1,6 @@
+[
+{"id":"windows-11-famille","marque":"Microsoft","nom":"Windows 11 Famille","gamme":2,"details":"Licence installée, activée et mise à jour, pilotes compris"},
+{"id":"windows-11-pro","marque":"Microsoft","nom":"Windows 11 Professionnel","gamme":3,"details":"Avec chiffrement BitLocker et bureau à distance, pour un usage professionnel"},
+{"id":"linux","marque":"Linux","nom":"Linux (Bazzite, Ubuntu, Mint…)","gamme":1,"details":"Distribution de votre choix installée et réglée, sans coût de licence"},
+{"id":"sans-systeme","marque":"Aucun","nom":"Sans système","gamme":1,"details":"Vous installez votre propre système ou réutilisez votre licence"}
+]
