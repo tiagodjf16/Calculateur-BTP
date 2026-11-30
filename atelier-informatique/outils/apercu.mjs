@@ -58,7 +58,8 @@ page = page.replace(/<script src="[^"]+" defer data-script-page><\/script>\n?/g,
 
 fs.rmSync(SORTIE, { recursive: true, force: true });
 fs.mkdirSync(SORTIE, { recursive: true });
-fs.cpSync(path.join(SITE, 'ressources'), path.join(SORTIE, 'ressources'), { recursive: true, filter: (src) => !/LICENCE-|\.map$/.test(src) });
+// les JPEG de secours des images 3D restent sur le site ; l'aperçu, lu par des navigateurs récents, se contente des WebP
+fs.cpSync(path.join(SITE, 'ressources'), path.join(SORTIE, 'ressources'), { recursive: true, filter: (src) => !/LICENCE-|\.map$/.test(src) && !/images[\\/]3d[\\/][^\\/]+\.jpg$/.test(src) });
 fs.writeFileSync(path.join(SORTIE, 'index.html'), page);
 fs.rmSync(donneesVides, { recursive: true, force: true });
 
