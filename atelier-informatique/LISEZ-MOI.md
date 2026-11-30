@@ -8,7 +8,7 @@ Aucune base de données à créer : il suffit d'un hébergement avec PHP.
 | Dossier | Contenu |
 |---|---|
 | `site/` | **Le site à mettre en ligne.** C'est le seul dossier à envoyer chez l'hébergeur. |
-| `outils/` | Scripts de contrôle et de fabrication de l'aperçu. Ils ne vont pas en ligne. |
+| `outils/` | Scripts de contrôle, de fabrication de l'aperçu et des images 3D. Ils ne vont pas en ligne. |
 
 ## Mettre le site en ligne (o2switch, OVH, Hostinger, Ionos…)
 
@@ -41,6 +41,24 @@ Si le site est installé dans un sous-dossier (`votre-domaine.fr/atelier/`), tou
 - **Les mentions légales** : complétez le médiateur de la consommation dans `site/mentions-legales/index.php`.
 - **Vos photos** : rien ne remplace de vraies photos de l'atelier et de vos montages. Posez un fichier dans `outils/originaux/`, ajoutez-le à `outils/photos.json`, puis lancez `python3 outils/images.py`.
 
+## Les images 3D
+
+Le PC qui tourne sur l'accueil, la vue éclatée, la tour blanche et les composants sont des images de synthèse calculées
+à partir d'un modèle écrit pour ce site (`outils/3d/pc3d.py`) : aucune photo de banque d'images, aucun produit de marque copié.
+Elles sont déjà dans `site/ressources/images/3d/` ; il n'y a rien à faire pour mettre le site en ligne.
+
+Pour les recalculer (changer une couleur d'éclairage dans `pc3d.py`, par exemple), il faut un ordinateur avec Python :
+
+```
+pip install bpy pillow numpy          # bpy = le moteur de rendu de Blender, sans interface
+sh outils/3d/calculer-tout.sh         # compter deux à trois heures sur un processeur à 4 cœurs
+```
+
+- Les deux couleurs des LED (`GLACE` et `VIOLET`) sont en tête de `pc3d.py` ; ce sont aussi celles du site (`--glace` et `--violet` dans `site.css`).
+- L'écran de la page « Sites web » affiche une capture de votre page d'accueil : `outils/3d/ecran.png`. Si le nom ou l'accueil change, remplacez cette capture puis lancez
+  `python outils/3d/rendre.py piece --piece ecran --nom ecran --sortie outils/3d/rendus/fixes --taille 1024x820 --refaire` et `python outils/3d/finition.py outils/3d/rendus`.
+- Ces images sont des illustrations, et le site le dit dans ses mentions légales. De vraies photos de vos montages auront toujours plus de poids : voyez « Vos photos » ci-dessus.
+
 ## Le catalogue de composants
 
 Les pièces du configurateur sont dans `site/ressources/catalogue/`, un fichier par famille, une pièce par ligne.
@@ -67,3 +85,4 @@ fabrique le dossier `apercu/` : tout le site réuni en un seul fichier, qui fonc
 
 - Polices Sofia Sans et IBM Plex Mono, licence SIL Open Font License.
 - Photo du pont du Robinet à Donzère : KimonBerlin, CC BY-SA 2.0, via Wikimedia Commons (créditée sur le site).
+- Images 3D : modèle et rendus réalisés pour ce site avec Blender (moteur Cycles), logiciel libre sous licence GPL ; les images produites vous appartiennent.

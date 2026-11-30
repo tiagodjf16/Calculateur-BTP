@@ -1,0 +1,11 @@
+{
+ "tour": {
+  "images": 72,
+  "largeur": 840,
+  "hauteur": 840,
+  "tailles": {
+   "g": 840,
+   "p": 480
+  }
+ }
+}

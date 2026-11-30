@@ -46,7 +46,8 @@ $definitions = array_values(array_unique(array_column($configs, 'definition')));
 ?>
 <main id="contenu" data-page="pc-sur-mesure">
 
-  <section class="tete-page">
+  <section class="tete-page<?= tete_classe('3d/tour-blanche', true) ?>">
+    <?= tete_fond('3d/tour-blanche', true) ?>
     <div class="conteneur tete-page__grille">
       <div>
         <p class="libelle">PC sur mesure</p>
@@ -61,6 +62,15 @@ $definitions = array_values(array_unique(array_column($configs, 'definition')));
       </div>
     </div>
   </section>
+
+<?php ob_start(); ?>
+          <p class="libelle">Vue éclatée</p>
+          <h2 class="titre-2" id="titre-eclate">Tout ce qu'il y a dans une tour</h2>
+          <p class="chapeau">Boîtier, carte mère, processeur, mémoire, carte graphique, stockage, refroidissement, alimentation, ventilateurs&nbsp;: chaque pièce a son rôle, et toutes doivent s'accorder. Faites défiler pour ouvrir la machine.</p>
+          <div class="rangee">
+            <a class="bouton bouton--signal" <?= lien('configurateur/') ?>>Composer la mienne <?= icone('fleche', 18) ?></a>
+          </div>
+<?php echo vue_eclatee(ob_get_clean(), 'titre-eclate'); ?>
 
   <section class="section">
     <div class="conteneur">

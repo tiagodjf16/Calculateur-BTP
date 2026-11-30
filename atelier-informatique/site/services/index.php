@@ -10,7 +10,7 @@ page_debut([
 
 $fiches = [
     [
-        'id' => 'depannage', 'groupe' => 'depannage', 'photo' => 'depannage', 'prestation' => 'depannage',
+        'id' => 'depannage', 'groupe' => 'depannage', 'photo' => '3d/piece-carte-mere', 'prestation' => 'depannage',
         'libelle' => 'Dépannage', 'titre' => 'Trouver la panne, puis la réparer',
         'chapeau' => 'Un PC en panne a toujours une cause précise. On la cherche méthodiquement, on vous annonce le prix, et on ne remplace que ce qui doit l\'être.',
         'quand' => [
@@ -30,7 +30,7 @@ $fiches = [
         'note' => 'Si vos fichiers comptent, dites-le dès le dépôt. On commence alors par les mettre à l\'abri, avant toute intervention sur le disque.',
     ],
     [
-        'id' => 'nettoyage', 'groupe' => 'nettoyage', 'photo' => 'nettoyage', 'prestation' => 'nettoyage',
+        'id' => 'nettoyage', 'groupe' => 'nettoyage', 'photo' => '3d/piece-ventilateur', 'prestation' => 'nettoyage',
         'libelle' => 'Nettoyage et entretien', 'titre' => 'Un PC qui respire dure plus longtemps',
         'chapeau' => 'La poussière colmate les radiateurs, la pâte thermique sèche. Résultat : ça chauffe, ça souffle, ça ralentit. Une heure d\'entretien règle souvent le problème pour plusieurs années.',
         'quand' => [
@@ -49,7 +49,7 @@ $fiches = [
         'note' => 'Sur un portable, le nettoyage impose un démontage complet de la coque. C\'est plus long que sur un PC fixe, et c\'est précisément là qu\'il est le plus utile.',
     ],
     [
-        'id' => 'upgrade', 'groupe' => 'upgrade', 'photo' => 'upgrade', 'prestation' => 'upgrade',
+        'id' => 'upgrade', 'groupe' => 'upgrade', 'photo' => '3d/piece-memoire', 'prestation' => 'upgrade',
         'libelle' => 'Upgrade', 'titre' => 'Changer une pièce plutôt que tout le PC',
         'chapeau' => 'Une machine saine mais poussive n\'a souvent besoin que d\'une pièce. On vous dit laquelle rapportera le plus, et lesquelles ne serviraient à rien.',
         'quand' => [
@@ -68,7 +68,7 @@ $fiches = [
         'note' => 'Vous avez une carte mère AM4 avec un Ryzen de 2017 à 2020 ? Après une mise à jour du BIOS, un Ryzen 7 5700X3D se pose à la place sans changer ni la carte mère ni la mémoire. Difficile de faire plus rentable.',
     ],
     [
-        'id' => 'installation', 'groupe' => 'montage', 'photo' => 'montage', 'prestation' => 'installation',
+        'id' => 'installation', 'groupe' => 'montage', 'photo' => '3d/piece-stockage', 'prestation' => 'installation',
         'libelle' => 'Installation et réglages', 'titre' => 'Un PC prêt à servir, pas une boîte à déballer',
         'chapeau' => 'PC neuf à mettre en route, Windows à repartir de zéro, fichiers à transférer depuis l\'ancienne machine : vous repartez avec un poste réglé et vos affaires à leur place.',
         'quand' => [
@@ -91,7 +91,8 @@ $fiches = [
 ?>
 <main id="contenu" data-page="services">
 
-  <section class="tete-page">
+  <section class="tete-page<?= tete_classe('3d/gros-plan-bas') ?>">
+    <?= tete_fond('3d/gros-plan-bas', false, '80% 60%') ?>
     <div class="conteneur tete-page__grille">
       <div>
         <p class="libelle">Services</p>
@@ -119,7 +120,7 @@ $fiches = [
           <p class="chapeau"><?= e($f['chapeau']) ?></p>
           <a class="bouton bouton--signal" <?= lien('reservation/', '', ['prestation' => $f['prestation']]) ?>>Réserver un dépôt <?= icone('fleche', 18) ?></a>
 <?php if (isset(lire_json_images()[$f['photo']])): ?>
-          <figure class="fiche-service__photo"><?= image($f['photo'], '', ['tailles' => '(max-width: 900px) 100vw, 40vw', 'largeurs' => [640, 1024]]) ?></figure>
+          <figure class="fiche-service__photo"><?= image($f['photo'], lire_json_images()[$f['photo']]['alt'] ?? '', ['tailles' => '(max-width: 900px) 100vw, 40vw', 'largeurs' => [640, 1024]]) ?></figure>
 <?php endif; ?>
         </div>
         <div class="fiche-service__corps">

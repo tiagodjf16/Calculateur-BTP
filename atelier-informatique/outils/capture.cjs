@@ -8,7 +8,8 @@
  * Chaque cible s'écrit  nom:chemin:largeur[:hauteur][:mode]
  *   mode = plein (page entière, par défaut) | ecran (ce qui tient à l'écran) | tranches (une image par hauteur d'écran)
  * Variables : SORTIE (dossier des images), SCRIPT (fichier .cjs exportant async (page, nom) => {} joué avant la capture),
- *             DONNEES (dossier de données d'essai), MAINTENANT (date simulée, ex. "2026-12-01 10:00")
+ *             DONNEES (dossier de données d'essai), MAINTENANT (date simulée, ex. "2026-12-01 10:00"),
+ *             PAUSE (attente en ms après chaque défilement en mode tranches, 120 par défaut)
  */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -89,7 +90,7 @@ async function principal() {
         let n = 0;
         for (let y = 0; y < total; y += +hauteur) {
           await page.evaluate((v) => window.scrollTo(0, v), y);
-          await page.waitForTimeout(120);
+          await page.waitForTimeout(+process.env.PAUSE || 120);
           await page.screenshot({ path: path.join(SORTIE, `${nom}-${String(++n).padStart(2, '0')}.png`) });
         }
         console.log(`✓ ${nom} : ${n} tranches (${total}px)`);

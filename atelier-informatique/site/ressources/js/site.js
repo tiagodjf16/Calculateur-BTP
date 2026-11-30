@@ -309,6 +309,7 @@
     plansDemo(racine);
     filtresConfigs(racine);
     formulaires(racine);
+    if (A.scene) { A.scene(racine); }
     var id = racine.getAttribute('data-page');
     if (id && typeof A.pages[id] === 'function') { A.pages[id](racine); }
   };

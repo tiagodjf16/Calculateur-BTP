@@ -76,6 +76,7 @@ $credits = array_filter(lire_json_images(), function ($image) {
 <?php endforeach; ?>
       </ul>
 <?php endif; ?>
+      <p>Les images en 3D de PC et de composants ont été créées pour ce site. Elles illustrent le type de machines montées à l'atelier&nbsp;: ce ne sont ni des photos de réalisations, ni la reproduction de produits d'une marque.</p>
       <p>Polices de caractères : Sofia Sans et IBM Plex Mono, sous licence SIL Open Font License.</p>
 
     </div>

@@ -14,7 +14,8 @@ $champs = '<div class="champ"><label for="f-site-activite">Votre activité</labe
 ?>
 <main id="contenu" data-page="sites-web">
 
-  <section class="tete-page">
+  <section class="tete-page<?= tete_classe('3d/ecran', true) ?>">
+    <?= tete_fond('3d/ecran', true) ?>
     <div class="conteneur tete-page__grille">
       <div>
         <p class="libelle">Création de sites web</p>

@@ -10,10 +10,21 @@ page_debut([
     'scripts' => ['moteur.js', 'plan.js', 'configurateur.js'],
     'sombre' => true,
 ]);
+
+/* image 3D de chaque famille de pièces, quand elle existe */
+$imagesPieces = [];
+foreach (['cpu' => 'processeur', 'gpu' => 'carte-graphique', 'carte-mere' => 'carte-mere', 'memoire' => 'memoire', 'stockage' => 'stockage', 'alimentation' => 'alimentation',
+    'boitier' => 'boitier', 'refroidissement' => 'refroidissement', 'ventilateur' => 'ventilateur', 'ecran' => 'ecran'] as $famille => $nomImage) {
+    $infos = lire_json_images()['3d/piece-' . $nomImage] ?? (lire_json_images()['3d/' . $nomImage] ?? null);
+    if ($infos !== null) {
+        $cle = isset(lire_json_images()['3d/piece-' . $nomImage]) ? '3d/piece-' . $nomImage : '3d/' . $nomImage;
+        $imagesPieces[$famille] = ressource('images/' . $cle . '-' . $infos['largeurs'][0] . '.webp');
+    }
+}
 ?>
 <main id="contenu" data-page="configurateur">
   <div class="cfg" data-configurateur>
-    <?= donnees_pour_script('donnees-configurateur', ['categories' => categories_catalogue(), 'total' => taille_catalogue()]) ?>
+    <?= donnees_pour_script('donnees-configurateur', ['categories' => categories_catalogue(), 'total' => taille_catalogue(), 'images' => $imagesPieces]) ?>
 
     <header class="cfg__tete">
       <div class="conteneur cfg__tete-grille">

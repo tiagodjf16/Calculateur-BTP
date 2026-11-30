@@ -59,6 +59,7 @@ function icones_traces()
         'document' => '<path d="M5 3h10l4 4v14H5V3Z"/><path d="M15 3v4h4M8.5 12h7M8.5 16h5"/>',
         'jeu' => '<path d="M7 8h10a4 4 0 0 1 4 4.5l-.7 4a2 2 0 0 1-3.5 1L15 15.5H9L7.2 17.5a2 2 0 0 1-3.5-1l-.7-4A4 4 0 0 1 7 8Z"/><path d="M8 11v3M6.5 12.5h3M15.5 12.5h.01M17.5 11.5h.01"/>',
         'utilisateur' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+        'rotation' => '<ellipse cx="12" cy="12" rx="9" ry="4.5"/><path d="m10 14.5 3 2-3 2.2"/>',
         'retour' => '<path d="M20 12H5M11 6l-6 6 6 6"/>',
     ];
 }

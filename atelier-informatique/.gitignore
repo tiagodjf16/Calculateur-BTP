@@ -3,3 +3,5 @@
 apercu/
 node_modules/
 outils/originaux/
+outils/3d/rendus/
+outils/3d/__pycache__/

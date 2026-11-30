@@ -18,6 +18,7 @@
     var bloc = racine.querySelector('[data-configurateur]');
     if (!bloc) { return; }
     var donnees = A.lire('donnees-configurateur', racine) || { categories: [] };
+    var imagesPieces = donnees.images || {};
     var zones = {
       emplacements: bloc.querySelector('[data-emplacements]'), catalogue: bloc.querySelector('[data-catalogue]'), bilan: bloc.querySelector('[data-bilan]'),
       plan: bloc.querySelector('[data-plan]'), grille: bloc.querySelector('[data-grille]'), configs: bloc.querySelector('[data-liste-configs]')
@@ -85,6 +86,8 @@
     }
     function restaurer() {
       var params = A.parametres();
+      /* « ?famille=gpu » ouvre directement cette famille de pièces (liens depuis la galerie de l'accueil) */
+      if (params.famille && categories.some(function (c) { return c.id === params.famille; })) { etat.actif = params.famille; }
       if (params.c) { var recue = decoder(params.c); if (recue) { etat.config = nettoyer(recue); return; } }
       if (params.config) {
         var conseillee = configs.filter(function (c) { return c.id === params.config; })[0];
@@ -253,8 +256,9 @@
       var tri = etat.tri[idCat] || 'conseil';
       var visibles = lignes.slice(0, etat.limite);
       var h = '<button type="button" class="cfg__retour" data-retour>' + A.icone('retour', 18) + ' Toutes les pièces</button>'
-        + '<header class="cfg__cat-tete"><div><h2 class="cfg__cat-titre">' + e(c.pluriel) + '</h2><p class="cfg__cat-aide">' + e(c.aide) + '</p></div>'
-        + '<p class="cfg__cat-compte">' + lignes.length + ' sur ' + moteur.catalogue[idCat].length + '</p></header>'
+        + '<header class="cfg__cat-tete' + (imagesPieces[idCat] ? ' cfg__cat-tete--image' : '') + '"><div><h2 class="cfg__cat-titre">' + e(c.pluriel) + '</h2><p class="cfg__cat-aide">' + e(c.aide) + '</p>'
+        + '<p class="cfg__cat-compte">' + lignes.length + ' sur ' + moteur.catalogue[idCat].length + '</p></div>'
+        + (imagesPieces[idCat] ? '<img class="cfg__cat-image" src="' + e(imagesPieces[idCat]) + '" alt="" width="260" height="208" decoding="async">' : '') + '</header>'
         + '<div class="cfg__barre">'
         + '<label class="cfg__recherche"><span class="visuellement-cache">Rechercher</span>' + A.icone('recherche', 18) + '<input type="search" placeholder="Rechercher un modèle" value="' + e(etat.recherche[idCat] || '') + '" data-recherche></label>'
         + facettes

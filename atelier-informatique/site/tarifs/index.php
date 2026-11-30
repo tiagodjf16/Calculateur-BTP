@@ -25,7 +25,8 @@ $intros = [
 ?>
 <main id="contenu" data-page="tarifs">
 
-  <section class="tete-page">
+  <section class="tete-page<?= tete_classe('3d/tour-noire-large') ?>">
+    <?= tete_fond('3d/tour-noire-large', false, '100% 46%') ?>
     <div class="conteneur tete-page__grille">
       <div>
         <p class="libelle">Tarifs</p>

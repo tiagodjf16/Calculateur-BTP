@@ -186,7 +186,7 @@ function page_debut(array $o)
 <?php if (!empty($o['prive'])): ?>
 <meta name="robots" content="noindex, nofollow">
 <?php endif; ?>
-<meta name="theme-color" content="#0A1230">
+<meta name="theme-color" content="#05060A">
 <meta name="format-detection" content="telephone=no">
 <?php if ($siteUrl !== '' && empty($o['prive'])): ?>
 <link rel="canonical" href="<?= e($siteUrl . '/' . $chemin) ?>">
@@ -331,6 +331,7 @@ function page_fin(array $o = [])
     ]) . "\n" . donnees_pour_script('icones', icones_traces()) . "\n";
     ?>
 <script src="<?= e(ressource('js/site.js')) ?>" defer></script>
+<script src="<?= e(ressource('js/scene.js')) ?>" defer></script>
 <?php foreach ($GLOBALS['PAGE']['scripts'] as $script): ?>
 <script src="<?= e(ressource('js/' . $script)) ?>" defer data-script-page></script>
 <?php endforeach; ?>
@@ -382,10 +383,112 @@ function lire_json_images()
 {
     static $cache = null;
     if ($cache === null) {
-        $fichier = RACINE . '/ressources/images/images.json';
+        $cache = [];
+        foreach (['images.json', '3d/rendus.json'] as $nom) {
+            $fichier = RACINE . '/ressources/images/' . $nom;
+            if (is_file($fichier)) {
+                $cache += json_decode((string) file_get_contents($fichier), true) ?: [];
+            }
+        }
+    }
+    return $cache;
+}
+
+/* ---------- images 3D ---------- */
+
+function sequences_3d()
+{
+    static $cache = null;
+    if ($cache === null) {
+        $fichier = RACINE . '/ressources/images/3d/sequences.json';
         $cache = is_file($fichier) ? (json_decode((string) file_get_contents($fichier), true) ?: []) : [];
     }
     return $cache;
+}
+
+/* Le PC que l'on fait tourner : une image par angle, affichée par scene.js. */
+function visionneuse_tour()
+{
+    $s = sequences_3d()['tour'] ?? null;
+    if ($s === null) {
+        return '';
+    }
+    $base = (APERCU ? '' : base()) . 'ressources/images/3d/tour/';
+    $g = (int) $s['tailles']['g'];
+    $p = (int) $s['tailles']['p'];
+    return '<figure class="tour3d" data-tour3d data-images="' . (int) $s['images'] . '" data-base="' . e($base) . '" data-grande="' . $g . '" data-petite="' . $p . '"'
+        . ' tabindex="0" role="img" aria-label="Tour gaming noire à parois de verre, vue en 3D. Les flèches gauche et droite la font tourner.">'
+        . '<img class="tour3d__image" src="' . e($base . 'g-000.webp') . '" srcset="' . e($base . 'p-000.webp') . ' ' . $p . 'w, ' . e($base . 'g-000.webp') . ' ' . $g . 'w"'
+        . ' sizes="(max-width: 960px) 100vw, 52vw" width="' . $g . '" height="' . $g . '" alt="" fetchpriority="high" decoding="async" draggable="false">'
+        . '<canvas class="tour3d__toile" width="' . $g . '" height="' . $g . '" aria-hidden="true"></canvas>'
+        . '<span class="tour3d__jauge" aria-hidden="true"><i></i></span>'
+        . '<figcaption class="tour3d__aide">' . icone('rotation', 18) . ' Faites glisser pour le tourner</figcaption>'
+        . '</figure>';
+}
+
+/* Étiquettes de la vue éclatée : groupe du modèle 3D, texte, côté du texte, décalage du point (fractions de l'image). */
+function etiquettes_eclate()
+{
+    return [
+        ['haut', 'Ventilateurs d\'extraction', 'droite', 0.0, 0.0],
+        ['arriere', 'Ventilateur arrière', 'gauche', 0.0, 0.0],
+        ['pompe', 'Watercooling', 'gauche', -0.01, -0.01],
+        ['memoire', 'Mémoire', 'droite', 0.012, -0.075],
+        ['carte_mere', 'Carte mère', 'droite', 0.03, 0.105],
+        ['alimentation', 'Alimentation', 'gauche', -0.03, 0.02],
+        ['gpu', 'Carte graphique', 'gauche', -0.05, 0.035],
+        ['lateral', 'Radiateur 360 mm', 'droite', 0.03, -0.17],
+        ['bas', 'Ventilateurs d\'aspiration', 'droite', 0.07, 0.03],
+        ['chassis', 'Boîtier', 'droite', 0.105, -0.215],
+    ];
+}
+
+/* La vue éclatée : le PC s'ouvre à mesure que la page défile (scene.js). $texte est le bloc affiché à côté. */
+function vue_eclatee($texte, $id = '')
+{
+    $s = sequences_3d()['eclate'] ?? null;
+    if ($s === null) {
+        return '<section class="section plan-fond"' . ($id !== '' ? ' aria-labelledby="' . e($id) . '"' : '') . '><div class="conteneur"><div class="duo-image__texte">' . $texte . '</div></div></section>';
+    }
+    $base = (APERCU ? '' : base()) . 'ressources/images/3d/eclate/';
+    $n = (int) $s['images'];
+    $derniere = sprintf('%03d', $n - 1);
+    $etiquettes = '';
+    $rang = 0;
+    foreach (etiquettes_eclate() as [$groupe, $nom, $cote, $dx, $dy]) {
+        $point = $s['reperes'][$groupe] ?? null;
+        if ($point === null) {
+            continue;
+        }
+        $etiquettes .= '<li class="eclate__etiquette' . ($cote === 'gauche' ? ' eclate__etiquette--gauche' : ($point[0] + $dx > 0.58 ? ' eclate__etiquette--bord' : '')) . '" style="--x:' . round($point[0] + $dx, 4) . ';--y:' . round($point[1] + $dy, 4) . ';--rang:' . $rang++ . '">' . e($nom) . '</li>';
+    }
+    return '<section class="eclate" data-eclate data-images="' . $n . '" data-base="' . e($base) . '" data-grande="' . (int) $s['tailles']['g'] . '" data-petite="' . (int) $s['tailles']['p'] . '"'
+        . ($id !== '' ? ' aria-labelledby="' . e($id) . '"' : '') . ' style="--rapport:' . (int) $s['largeur'] . ' / ' . (int) $s['hauteur'] . ';--rapport-nombre:' . round($s['largeur'] / max(1, $s['hauteur']), 4) . '">'
+        . '<div class="eclate__piste"><div class="eclate__scene">'
+        . '<div class="eclate__texte">' . $texte . '</div>'
+        . '<div class="eclate__vue">'
+        . '<img class="eclate__image" src="' . e($base . 'g-' . $derniere . '.webp') . '" srcset="' . e($base . 'p-' . $derniere . '.webp') . ' ' . (int) $s['tailles']['p'] . 'w, ' . e($base . 'g-' . $derniere . '.webp') . ' ' . (int) $s['tailles']['g'] . 'w"'
+        . ' sizes="(max-width: 960px) 100vw, 60vw" width="' . (int) $s['largeur'] . '" height="' . (int) $s['hauteur'] . '" loading="lazy" decoding="async"'
+        . ' alt="Vue éclatée d\'un PC gaming : boîtier, carte mère, carte graphique, mémoire, watercooling, alimentation et ventilateurs séparés les uns des autres.">'
+        . '<canvas class="eclate__toile" width="' . (int) $s['largeur'] . '" height="' . (int) $s['hauteur'] . '" aria-hidden="true"></canvas>'
+        . '<ol class="eclate__etiquettes" aria-hidden="true">' . $etiquettes . '</ol>'
+        . '</div>'
+        . '<span class="eclate__progression" aria-hidden="true"><i></i></span>'
+        . '</div></div></section>';
+}
+
+/* Image de fond d'une tête de page. $piece : un composant détouré, posé à droite, plutôt qu'une image pleine. */
+function tete_fond($nom, $piece = false, $cadrage = '')
+{
+    if (!isset(lire_json_images()[$nom])) {
+        return '';
+    }
+    return '<div class="tete-page__fond' . ($piece ? ' tete-page__fond--piece' : '') . '"' . ($cadrage !== '' ? ' style="--cadrage:' . e($cadrage) . '"' : '') . ' aria-hidden="true">'
+        . image($nom, '', ['tailles' => $piece ? '(max-width: 900px) 100vw, 60vw' : '100vw', 'prioritaire' => true]) . '</div>';
+}
+function tete_classe($nom, $piece = false)
+{
+    return isset(lire_json_images()[$nom]) ? ($piece ? ' tete-page--image tete-page--piece' : ' tete-page--image') : '';
 }
 
 /* Photo du village avec son crédit, ou rappel des horaires si aucune photo n'est installée. */
@@ -409,7 +512,9 @@ function bloc_photo_lieu()
 function bandeau_final($titre = 'Un PC à remettre d\'aplomb ?', $texte = 'Réservez un créneau de dépôt : c\'est gratuit, et vous savez combien coûtera la réparation avant qu\'elle commence.')
 {
     $tel = reglage('entreprise.telephone');
-    return '<section class="section nuit plan-fond" aria-label="Réserver"><div class="conteneur appel"><div class="pile" style="--ecart:22px">'
+    $fond = isset(lire_json_images()['3d/gros-plan-haut'])
+        ? '<div class="appel-scene__fond" aria-hidden="true">' . image('3d/gros-plan-haut', '', ['tailles' => '100vw']) . '</div>' : '';
+    return '<section class="appel-scene" aria-label="Réserver">' . $fond . '<div class="conteneur appel"><div class="pile" style="--ecart:22px">'
         . '<h2 class="titre-2">' . e($titre) . '</h2><p class="chapeau">' . e($texte) . '</p></div>'
         . '<div class="appel__actions"><a class="bouton bouton--signal" ' . lien('reservation/') . '>Réserver un dépôt ' . icone('fleche', 18) . '</a>'
         . ($tel !== '' ? '<a class="bouton" href="' . e(telephone_lien()) . '">' . icone('telephone', 18) . ' ' . e(telephone_lisible()) . '</a>'
