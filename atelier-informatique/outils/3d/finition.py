@@ -27,9 +27,9 @@ LARGEURS = [640, 1024, 1600]
 
 # Images fixes : texte alternatif, et fondu des bords (None = image pleine, pour les bandeaux)
 FIXES = {
-    'tour-noire-large': ('Tour gaming noire à parois de verre, ventilateurs éclairés en bleu glacé et violet', None),
+    'tour-noire-large': ('Tour gaming noire à parois de verre, ventilateurs éclairés en bleu glacé et violet', (0.80, 1.0)),
     'tour-blanche': ('Tour gaming blanche à parois de verre, vue de trois quarts', (0.76, 1.0)),
-    'tour-blanche-large': ('Tour gaming blanche à parois de verre, éclairage bleu et violet', None),
+    'tour-blanche-large': ('Tour gaming blanche à parois de verre, éclairage bleu et violet', (0.80, 1.0)),
     'gros-plan-haut': ('Intérieur du PC : pompe de watercooling, barrettes de mémoire et câbles gainés', None),
     'gros-plan-bas': ('Intérieur du PC : ventilateurs éclairés et bas de la carte mère', None),
     'piece-carte-graphique': ('Carte graphique à trois ventilateurs', (0.74, 1.0)),

@@ -74,6 +74,16 @@ $definitions = array_values(array_unique(array_column($configs, 'definition')));
 
   <section class="section">
     <div class="conteneur">
+<?php if (isset(lire_json_images()['3d/tour-blanche-large'])): ?>
+      <div class="duo-image" style="margin-bottom:clamp(32px,5vw,64px)">
+        <div class="duo-image__texte">
+          <p class="libelle">Le montage</p>
+          <h2 class="titre-2">Ce qui est compris</h2>
+          <p class="chapeau">Vous apportez les pièces ou on les commande pour vous. Dans les deux cas, la machine sort de l'atelier réglée, testée et prête à jouer.</p>
+        </div>
+        <figure class="duo-image__image"><?= image('3d/tour-blanche-large', lire_json_images()['3d/tour-blanche-large']['alt'], ['tailles' => '(max-width: 900px) 100vw, 50vw']) ?></figure>
+      </div>
+<?php else: ?>
       <header class="section__tete section__tete--large">
         <div class="pile">
           <p class="libelle">Le montage</p>
@@ -81,6 +91,7 @@ $definitions = array_values(array_unique(array_column($configs, 'definition')));
         </div>
         <p class="chapeau">Vous apportez les pièces ou on les commande pour vous. Dans les deux cas, la machine sort de l'atelier réglée, testée et prête à jouer.</p>
       </header>
+<?php endif; ?>
       <div class="engagements">
         <article class="engagement"><h3>Des pièces qui vont ensemble</h3><p>Avant toute commande, on reprend votre configuration pièce par pièce : socket, mémoire, dimensions, alimentation. Le configurateur fait un premier tri, on fait le second.</p></article>
         <article class="engagement"><h3>Un câblage rangé</h3><p>Les câbles passent derrière la carte mère, attachés, sans rien qui traîne devant les ventilateurs. C'est plus beau, et surtout ça refroidit mieux.</p></article>

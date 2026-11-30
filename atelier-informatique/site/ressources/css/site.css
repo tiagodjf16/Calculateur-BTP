@@ -250,6 +250,7 @@ body.menu-ouvert { overflow: hidden; }
   radial-gradient(40% 40% at 4% 10%, rgba(98, 198, 255, .07), transparent 70%); }
 .hero__grille { display: grid; grid-template-columns: minmax(0, 6.3fr) minmax(0, 5.7fr); gap: clamp(8px, 2vw, 32px); align-items: center; min-height: min(720px, calc(100svh - var(--entete) - 150px)); }
 .hero__texte { display: grid; gap: 26px; justify-items: start; padding-block: 24px; position: relative; z-index: 2; }
+.hero__titre { font-size: clamp(3.3rem, min(8.2vw, 13vh), 7.4rem); }
 .hero__titre span { display: block; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 14px; }
 .hero__repere { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 12px 16px 12px 14px; border: 1px solid var(--ligne); background: rgba(11, 13, 23, .7); text-decoration: none; color: var(--texte); transition: border-color .2s ease, background-color .2s ease; }
@@ -449,9 +450,11 @@ a.tableau__jour:hover .tableau__numero { color: var(--violet-vif); }
   .eclate__scene { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 0; padding-top: 18px; }
   .eclate__texte { padding-inline: var(--marge); gap: 14px; }
   .eclate__texte .chapeau, .eclate__chiffres { display: none; }
-  .eclate__vue { margin: 0; align-self: center; }
-  .eclate__etiquette { font-size: .5625rem; gap: 6px; }
+  .eclate__vue { width: 132%; max-width: none; margin: 0 0 0 -22%; align-self: center; justify-self: start; }
+  .eclate__etiquette { font-size: .625rem; gap: 6px; }
+  .eclate__etiquette--secondaire { display: none; }
   .eclate__etiquette--bord { flex-direction: row-reverse; transform: translate(calc(-100% + 5px), -50%); }
+  .eclate__etiquette--retour { flex-direction: row; transform: translate(-5px, -50%); }   /* trop près du bord gauche : le texte repasse à droite du point */
   .eclate__etiquette::before { width: 8px; height: 8px; }
   .eclate__progression { bottom: 14px; left: var(--marge); }
 }

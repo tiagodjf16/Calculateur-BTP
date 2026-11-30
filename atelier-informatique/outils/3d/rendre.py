@@ -39,7 +39,7 @@ CAMERAS = {
 # caméra (azimut : 0 = face à la vitre latérale, positif vers la façade ; élévation), focale, ouverture, force des projecteurs.
 PIECES = {
     'carte-graphique': {'groupes': ['gpu'], 'rot': (-90, 0, 22), 'vue': (18, 16), 'focale': 85, 'ouverture': 5.6, 'lumiere': 1.3},
-    'carte-mere': {'groupes': ['carte_mere', 'memoire', 'processeur'], 'rot': (-72, 0, 24), 'vue': (10, 34), 'focale': 80, 'ouverture': 5.6, 'lumiere': 0.75},
+    'carte-mere': {'groupes': ['carte_mere', 'memoire', 'processeur'], 'rot': (-72, 0, 24), 'vue': (10, 34), 'focale': 80, 'ouverture': 5.6, 'lumiere': 0.34},
     'memoire': {'groupes': ['memoire'], 'rot': (-90, 0, -58), 'vue': (0, 15), 'focale': 100, 'ouverture': 4.0, 'lumiere': 1.0},
     'processeur': {'groupes': ['processeur'], 'rot': (-90, 0, 28), 'vue': (0, 36), 'focale': 100, 'ouverture': 5.6, 'lumiere': 0.42},
     'stockage': {'groupes': ['ssd'], 'rot': (-90, 0, -28), 'vue': (0, 30), 'focale': 100, 'ouverture': 5.6, 'lumiere': 0.6},

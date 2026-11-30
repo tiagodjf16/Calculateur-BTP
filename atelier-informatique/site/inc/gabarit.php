@@ -432,14 +432,15 @@ function etiquettes_eclate()
     return [
         ['haut', 'Ventilateurs d\'extraction', 'droite', 0.0, 0.0],
         ['arriere', 'Ventilateur arrière', 'gauche', 0.0, 0.0],
-        ['pompe', 'Watercooling', 'gauche', -0.01, -0.01],
-        ['memoire', 'Mémoire', 'droite', 0.012, -0.075],
+        ['pompe', 'Watercooling', 'gauche', -0.01, -0.04],
+        ['memoire', 'Mémoire', 'gauche', -0.02, -0.075],
         ['carte_mere', 'Carte mère', 'droite', 0.03, 0.105],
         ['alimentation', 'Alimentation', 'gauche', -0.03, 0.02],
-        ['gpu', 'Carte graphique', 'gauche', -0.05, 0.035],
-        ['lateral', 'Radiateur 360 mm', 'droite', 0.03, -0.17],
+        ['gpu', 'Carte graphique', 'gauche', -0.115, 0.0],
+        ['lateral', 'Radiateur 360 mm', 'droite', -0.01, -0.19],
         ['bas', 'Ventilateurs d\'aspiration', 'droite', 0.07, 0.03],
         ['chassis', 'Boîtier', 'droite', 0.105, -0.215],
+        ['vitre_cote', 'Vitre latérale', 'droite', 0.0, -0.12],
     ];
 }
 
@@ -455,12 +456,14 @@ function vue_eclatee($texte, $id = '')
     $derniere = sprintf('%03d', $n - 1);
     $etiquettes = '';
     $rang = 0;
+    $secondaires = ['arriere', 'memoire', 'alimentation', 'chassis', 'vitre_cote'];
     foreach (etiquettes_eclate() as [$groupe, $nom, $cote, $dx, $dy]) {
         $point = $s['reperes'][$groupe] ?? null;
         if ($point === null) {
             continue;
         }
-        $etiquettes .= '<li class="eclate__etiquette' . ($cote === 'gauche' ? ' eclate__etiquette--gauche' : ($point[0] + $dx > 0.58 ? ' eclate__etiquette--bord' : '')) . '" style="--x:' . round($point[0] + $dx, 4) . ';--y:' . round($point[1] + $dy, 4) . ';--rang:' . $rang++ . '">' . e($nom) . '</li>';
+        $etiquettes .= '<li class="eclate__etiquette' . ($cote === 'gauche' ? ' eclate__etiquette--gauche' . ($point[0] + $dx < 0.42 ? ' eclate__etiquette--retour' : '') : ($point[0] + $dx > 0.58 ? ' eclate__etiquette--bord' : ''))
+            . (in_array($groupe, $secondaires, true) ? ' eclate__etiquette--secondaire' : '') . '" style="--x:' . round($point[0] + $dx, 4) . ';--y:' . round($point[1] + $dy, 4) . ';--rang:' . $rang++ . '">' . e($nom) . '</li>';
     }
     return '<section class="eclate" data-eclate data-images="' . $n . '" data-base="' . e($base) . '" data-grande="' . (int) $s['tailles']['g'] . '" data-petite="' . (int) $s['tailles']['p'] . '"'
         . ($id !== '' ? ' aria-labelledby="' . e($id) . '"' : '') . ' style="--rapport:' . (int) $s['largeur'] . ' / ' . (int) $s['hauteur'] . ';--rapport-nombre:' . round($s['largeur'] / max(1, $s['hauteur']), 4) . '">'

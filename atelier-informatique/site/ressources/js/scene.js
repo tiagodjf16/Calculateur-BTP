@@ -196,7 +196,7 @@
       if (ev.pointerType !== 'mouse' || prise || calme) { return; }
       var r = figure.getBoundingClientRect();
       if (r.bottom < 0 || r.top > window.innerHeight) { return; }
-      cible = borner((ev.clientX - (r.left + r.width / 2)) / window.innerWidth, -0.5, 0.5) * n * 0.085;   /* une quinzaine de degrés au plus */
+      cible = borner(ev.clientX / window.innerWidth - 0.5, -0.5, 0.5) * n * 0.085;   /* une quinzaine de degrés d'un bord de la fenêtre à l'autre */
       if (!suivi) { suivi = true; window.requestAnimationFrame(suivre); }
     }
     window.addEventListener('pointermove', surPointeur, { passive: true });
@@ -246,8 +246,9 @@
     function preparer() {
       if (suite) { return; }
       var choix = taille(vue, section);
+      var rapport = toile.getAttribute('height') / toile.getAttribute('width');   /* à lire avant de changer la largeur */
       toile.width = choix.largeur;
-      toile.height = Math.round(choix.largeur * toile.getAttribute('height') / toile.getAttribute('width'));
+      toile.height = Math.round(choix.largeur * rapport);
       suite = new Suite(section.getAttribute('data-base'), choix.prefixe, n);
       /* d'abord les deux bouts et quelques étapes, puis le reste */
       var ordre = [0, n - 1];
@@ -287,7 +288,7 @@
         entrees.forEach(function (entree) {
           if (entree.isIntersecting) { entree.target.classList.add('vu'); guetteur.unobserve(entree.target); }
         });
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });   /* seuil nul : un bloc plus haut que l'écran apparaît quand même */
     }
     chaque(blocs, function (b) { guetteur.observe(b); });
   }

@@ -355,7 +355,8 @@ class PC:
         M['grille'] = P('grille', (0.006, 0.006, 0.008) if n else (0.62, 0.63, 0.65), 0.6, metal=0.6)
         self._relief(M['grille'], 'ShaderNodeTexVoronoi', 520.0, 0.9, 0.0008)
         M['verre'] = self._verre()
-        M['pcb'] = P('pcb', (0.005, 0.007, 0.012) if n else (0.70, 0.71, 0.73), 0.42, vernis=0.4, vernis_rugosite=0.25)
+        M['pcb'] = P('pcb', (0.004, 0.005, 0.009) if n else (0.70, 0.71, 0.73), 0.5, vernis=0.14, vernis_rugosite=0.3)
+        M['serigraphie'] = P('serigraphie', (0.34, 0.36, 0.40) if n else (0.42, 0.43, 0.46), 0.6)
         self._relief(M['pcb'], 'ShaderNodeTexBrick', 46.0, 0.25, 0.0002)
         M['armure'] = P('armure', (0.075, 0.078, 0.090) if n else (0.82, 0.83, 0.85), 0.30, metal=1.0 if n else 0.0, aniso=0.5 if n else 0.0)
         M['alu'] = P('alu', (0.62, 0.64, 0.68), 0.26, metal=1.0, aniso=0.55)
@@ -488,6 +489,28 @@ class PC:
             self.boite(f'broche{k}', (0.016, 0.008, 0.0052), (BX0 + 0.030 + k * 0.029, YC - 0.004, BZ0 + 0.006), M['plastique_mat'], g, biseau=0.0005)
         for k in range(2):
             self.boite(f'sata{k}', (0.013, 0.015, 0.016), (BX1 - 0.007, YC - 0.0075, BZ0 + 0.130 + k * 0.020), M['plastique_mat'], g, biseau=0.0006)
+        # sérigraphie : le cadre du support, des filets le long des emplacements, quelques repères
+        ys = YC - 0.00008
+        for (dx, dz, lx, lz) in ((0, 0.036, 0.076, 0.0006), (0, -0.036, 0.076, 0.0006), (-0.038, 0, 0.0006, 0.072), (0.038, 0, 0.0006, 0.072)):
+            self.boite('seri_socket', (lx, 0.0002, lz), (CX + dx, ys, CZ + dz), M['serigraphie'], g, biseau=0)
+        for k in range(5):
+            self.boite('seri_ram', (0.0004, 0.0002, 0.142), (BX0 + 0.1712 + k * 0.0096, ys, BZ1 - 0.088), M['serigraphie'], g, biseau=0)
+        for k in range(9):
+            self.boite('seri_bas', (0.0006, 0.0002, 0.007 if k % 3 else 0.012), (BX0 + 0.020 + k * 0.026, ys, BZ0 + 0.018), M['serigraphie'], g, biseau=0)
+        for k in range(6):
+            self.boite('seri_droite', (0.010 if k % 2 else 0.016, 0.0002, 0.0006), (BX1 - 0.020, ys, BZ0 + 0.100 + k * 0.012), M['serigraphie'], g, biseau=0)
+        self.boite('seri_cadre', (0.090, 0.0002, 0.0006), (BX0 + 0.071, ys, ZS - 0.012), M['serigraphie'], g, biseau=0)
+        # fentes d'aération de la grande armure
+        for k in range(6):
+            self.boite('armure_fente', (0.030, 0.0006, 0.0022), (BX0 + 0.094 + k * 0.004, YC - 0.0077, BZ1 - 0.214 - k * 0.0075), M['noir_mat'], g, biseau=0, rot=Matrix.Rotation(rad(-32), 4, 'Y'))
+        # afficheur de diagnostic à deux chiffres (« A0 » : tout va bien)
+        ax, az = BX1 - 0.030, BZ1 - 0.016
+        self.boite('diag_fond', (0.018, 0.0030, 0.013), (ax, YC - 0.0015, az), M['noir_brillant'], g, biseau=0.0004)
+        segments = {'a': (0, 0.0042, 1), 'g': (0, 0, 1), 'd': (0, -0.0042, 1), 'f': (-0.0021, 0.0021, 0), 'b': (0.0021, 0.0021, 0), 'e': (-0.0021, -0.0021, 0), 'c': (0.0021, -0.0021, 0)}
+        for chiffre, (dx, allumes) in enumerate(((-0.0042, 'abcefg'), (0.0042, 'abcdef'))):
+            for nom_seg in allumes:
+                sx, sz, horizontal = segments[nom_seg]
+                self.boite('diag_seg', (0.0032, 0.0004, 0.0007) if horizontal else (0.0007, 0.0004, 0.0034), (ax + dx + sx, YC - 0.0031, az + sz), self.led(GLACE, 2.6), g, biseau=0)
         for (x, z) in ((0.007, 0.007), (0.007, 0.160), (0.007, 0.298), (0.158, 0.007), (0.158, 0.160), (0.158, 0.298), (0.237, 0.007), (0.237, 0.160), (0.237, 0.298)):
             self.cylindre('vis_cm', 0.0030, 0.0016, (BX0 + x, YC - 0.0008, BZ0 + z), M['acier'], g, axe='Y', seg=14, biseau=0)
 

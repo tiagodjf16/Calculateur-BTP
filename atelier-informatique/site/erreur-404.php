@@ -4,7 +4,8 @@ http_response_code(404);
 page_debut(['id' => 'erreur', 'titre' => 'Page introuvable', 'absolu' => true]);
 ?>
 <main id="contenu" data-page="erreur">
-  <section class="tete-page">
+  <section class="tete-page<?= tete_classe('3d/tour-noire-large', true) ?>">
+    <?= tete_fond('3d/tour-noire-large', true) ?>
     <div class="conteneur tete-page__grille">
       <div>
         <p class="libelle">Erreur 404</p>

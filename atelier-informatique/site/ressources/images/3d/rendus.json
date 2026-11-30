@@ -1,1 +1,141 @@
-{}
+{
+ "3d/tour-noire-large": {
+  "largeurs": [
+   640,
+   1024,
+   1600
+  ],
+  "largeur": 1600,
+  "hauteur": 1000,
+  "alt": "Tour gaming noire à parois de verre, ventilateurs éclairés en bleu glacé et violet"
+ },
+ "3d/tour-blanche": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 1024,
+  "alt": "Tour gaming blanche à parois de verre, vue de trois quarts"
+ },
+ "3d/tour-blanche-large": {
+  "largeurs": [
+   640,
+   1024,
+   1600
+  ],
+  "largeur": 1600,
+  "hauteur": 1000,
+  "alt": "Tour gaming blanche à parois de verre, éclairage bleu et violet"
+ },
+ "3d/gros-plan-haut": {
+  "largeurs": [
+   640,
+   1024,
+   1600
+  ],
+  "largeur": 1600,
+  "hauteur": 720,
+  "alt": "Intérieur du PC : pompe de watercooling, barrettes de mémoire et câbles gainés"
+ },
+ "3d/gros-plan-bas": {
+  "largeurs": [
+   640,
+   1024,
+   1600
+  ],
+  "largeur": 1600,
+  "hauteur": 720,
+  "alt": "Intérieur du PC : ventilateurs éclairés et bas de la carte mère"
+ },
+ "3d/piece-carte-graphique": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Carte graphique à trois ventilateurs"
+ },
+ "3d/piece-carte-mere": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Carte mère avec son processeur et quatre barrettes de mémoire"
+ },
+ "3d/piece-memoire": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Quatre barrettes de mémoire vive éclairées"
+ },
+ "3d/piece-processeur": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Processeur vu de dessus"
+ },
+ "3d/piece-stockage": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "SSD NVMe au format M.2"
+ },
+ "3d/piece-alimentation": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Bloc d'alimentation modulaire"
+ },
+ "3d/piece-refroidissement": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Watercooling tout-en-un : pompe, tuyaux et radiateur à trois ventilateurs"
+ },
+ "3d/piece-ventilateur": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Trois ventilateurs de boîtier éclairés"
+ },
+ "3d/piece-boitier": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Boîtier vitré équipé de ses ventilateurs"
+ },
+ "3d/ecran": {
+  "largeurs": [
+   640,
+   1024
+  ],
+  "largeur": 1024,
+  "hauteur": 820,
+  "alt": "Écran affichant un site web"
+ }
+}
