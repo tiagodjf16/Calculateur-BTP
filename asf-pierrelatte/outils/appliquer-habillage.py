@@ -1,11 +1,12 @@
 """Assemble the app-style (myFFF 2026-like) version of the ASF Pierrelatte site from the original upload.
 
-Usage: python3 build11.py <original.html> <tete.css> <tard.css> <appli.js> <faits.js> <favori-faits.js> <tournoi.js> <presences.js> <output.html> [--test]
+Usage: python3 build12.py <original.html> <tete.css> <tard.css> <appli.js> <faits.js> <favori-faits.js> <tournoi.js> <presences.js> <acces.js> <output.html> [--test]
   tete.css : replaces the /*HABILLAGE-CSS*/ block of the head stylesheet (public site, first paint)
   tard.css : <style> added at the end of <body>, after every module (member spaces, module overrides)
   appli.js : <script> added at the end of <body> (intro, club tabs, Matchs of the weekend, teams, match events)
   tournoi.js : <script> added after it (tournament pages #tournoi/<id> with team choice and schedule, QR code, poster)
-  presences.js : <script> added last (player « À venir » with one-tap answers, coach attendance lists, relaunch, weekly summary)
+  presences.js : <script> added after it (player « À venir » with one-tap answers, coach attendance lists, relaunch, weekly summary)
+  acces.js : <script> added last (each coach sees only their teams and players; team assignment in « Accès et rôles »)
 --test : runs offline with the built-in data (API set to "") and skips the intro unless the URL has ?intro.
 """
 import datetime
@@ -14,7 +15,7 @@ import hashlib
 import re
 import sys
 
-src, tete_path, tard_path, js_path, faits_path, favori_path, tournoi_path, presences_path, out = sys.argv[1:10]
+src, tete_path, tard_path, js_path, faits_path, favori_path, tournoi_path, presences_path, acces_path, out = sys.argv[1:11]
 test = "--test" in sys.argv
 html = open(src, encoding="utf-8").read()
 tete = open(tete_path, encoding="utf-8").read().strip()
@@ -23,6 +24,7 @@ appli = open(js_path, encoding="utf-8").read().strip()
 faits = open(faits_path, encoding="utf-8").read().strip()
 tournoi = open(tournoi_path, encoding="utf-8").read().strip()
 presences = open(presences_path, encoding="utf-8").read().strip()
+acces = open(acces_path, encoding="utf-8").read().strip()
 
 # the « Faits de match ASF » bookmark: one line (no // comments allowed), injected as a JS string in the faits module
 favori = open(favori_path, encoding="utf-8").read()
@@ -266,6 +268,46 @@ html = sub_once('<li>Les flèches ‹ › changent de semaine. « Voir les répo
 html = sub_once('["Match du week-end et disponibilité","Compo et convocation","Entraînements et présences","Résultats, calendrier et classement"]',
                 '["À venir : présent ou absent en un geste","Convocations et compos","Messages de l\'équipe","Résultats, calendrier et classement"]', html, "porte-joueur")
 
+# 10f) COACH ACCESS: a coach sees only the teams the bureau gave them (none if none, no longer every team of the club);
+#      their tabs follow their teams (acces.js, ACCES_COACH); « Stages » (families' contact details) is ticked one by one
+html = sub_once("""  if (!r || r.role === "bureau" || !r.equipe) return toutesEquipes();
+  return toutesEquipes().includes(r.equipe) ? [r.equipe] : toutesEquipes();
+};""", """  if (!r || r.role === "bureau") return toutesEquipes();
+  if (r.role === "entraineur") return r.equipe && toutesEquipes().includes(r.equipe) ? [r.equipe] : [];   // un coach sans équipe n'en voit aucune : le bureau la lui attribue
+  if (!r.equipe) return toutesEquipes();
+  return toutesEquipes().includes(r.equipe) ? [r.equipe] : toutesEquipes();
+};""", html, "acces-equipes")
+html = sub_once("""  if (!p || !Array.isArray(p.onglets) || !p.onglets.length) return l;
+  return l.filter(o => o[0] === "tableau" || p.onglets.includes(o[0]));
+};""", """  const choisis = (!p || !Array.isArray(p.onglets) || !p.onglets.length) ? l : l.filter(o => o[0] === "tableau" || p.onglets.includes(o[0]));
+  return window.ACCES_COACH ? window.ACCES_COACH.onglets(choisis, p) : choisis;      // un coach : les onglets de ses équipes
+};""", html, "acces-onglets")
+html = sub_once('    const coche = k => choisis.length ? choisis.includes(k) : true;',
+                '    const coche = k => choisis.length ? choisis.includes(k) : !(c.role !== "bureau" && window.ACCES_COACH && ACCES_COACH.optIn.includes(k));', html, "acces-modale")
+html = sub_once('    const actuel = (p[cle] && Array.isArray(p[cle].onglets) && p[cle].onglets.length) ? [...p[cle].onglets] : ONGLETS.map(o => o[0]);',
+                '    const actuel = (p[cle] && Array.isArray(p[cle].onglets) && p[cle].onglets.length) ? [...p[cle].onglets] : ONGLETS.map(o => o[0]).filter(k => !(window.ACCES_COACH && ACCES_COACH.optInPour(id).includes(k)));', html, "acces-case")
+html = sub_once('      const base = actuel.length ? actuel : ONGLETS.map(o => o[0]);          // rien de coché = tout autorisé',
+                '      const base = actuel.length ? actuel : ONGLETS.map(o => o[0]).filter(x => !(window.ACCES_COACH && ACCES_COACH.optInPour(id).includes(x)));   // rien de coché = tout autorisé (sauf les onglets à cocher un par un)', html, "acces-base")
+html = sub_once("""    $$(".modale input[data-perm]").forEach(i => { i.checked = !onglets.length || onglets.includes(i.dataset.perm); });""",
+                """    $$(".modale input[data-perm]").forEach(i => { i.checked = (!onglets.length && !(window.ACCES_COACH && ACCES_COACH.optInPour(id).includes(i.dataset.perm))) || onglets.includes(i.dataset.perm); });""", html, "acces-tout")
+PERMIS = "const permis = m => !autor.length || autor.includes(m.equipe) || autor.includes(eqDe(m));"
+assert html.count(PERMIS) == 3, "acces-permis"
+html = html.replace(PERMIS, "const permis = m => (autor.includes(m.equipe) || autor.includes(eqDe(m))) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m));      // ses équipes seulement (un coach sans équipe : rien)")
+# a coach given one team of a category (U15 · 2): the category for players and trainings, the team for matches and compos
+html = sub_once("  const liste = (p && Array.isArray(p.equipes) && p.equipes.length) ? p.equipes.filter(n => toutesEquipes().includes(n)) : null;",
+                "  const liste = (p && Array.isArray(p.equipes) && p.equipes.length) ? [...new Set(p.equipes.map(n => window.ACCES_COACH ? ACCES_COACH.categorieDe(n) : n))].filter(n => toutesEquipes().includes(n)) : null;   // « U15 · 2 » : la catégorie U15", html, "acces-categorie")
+# « compo à faire »: a compo tied to a match only counts for that match (U15 R2 having its compo no longer hides U15 2's)
+AFAIRE = "S.compos.some(c => c.equipe === m.equipe && c.date === m.date)"
+assert html.count(AFAIRE) == 2, "acces-afaire"
+html = html.replace(AFAIRE, "S.compos.some(c => c.matchId ? c.matchId === m.id : (c.equipe === m.equipe && c.date === m.date))")
+html = sub_once("  const matchsEq = S.matchs.filter(m => m.equipe === c.equipe && !joue(m)).sort((a,b) => a.date.localeCompare(b.date));",
+                "  const matchsEq = S.matchs.filter(m => m.equipe === c.equipe && !joue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))).sort((a,b) => a.date.localeCompare(b.date));   // les matchs de son équipe", html, "acces-compo-matchs")
+# 10g) LOGOUT: straight back to the home page of the site
+html = sub_once('location.hash = "#connexion"; location.reload(); return;   // retour aux deux carrés joueur / dirigeant',
+                'location.hash = "#accueil"; location.reload(); return;   // retour à l\'accueil du site', html, "deconnexion-accueil")
+html = sub_once('  if (eqOk.length && !eqOk.includes(S.ui.eq)) S.ui.eq = eqOk[0];',
+                '  if (eqOk.length && !eqOk.includes(S.ui.eq)) S.ui.eq = eqOk[0];\n  else if (!eqOk.length && window.ACCES_COACH && ACCES_COACH.coachSeul()) S.ui.eq = "";   // coach sans équipe : aucune équipe ouverte', html, "acces-eq")
+
 # 11) floating bottom bar with app-style outline icons (same links, ids and labels)
 ts = html.index('<nav class="tabbar" aria-label="Navigation mobile">')
 te = html.index("</nav>", ts) + len("</nav>")
@@ -296,7 +338,7 @@ html = html[:ss] + html[ss:se].replace("#7FB0FF", "#C9B07F").replace("#CFAE78", 
 
 # 14) late stylesheet + small script, after every module
 last_body = html.rindex("</body>")  # the page's own closing tag (others live inside JS templates)
-html = html[:last_body] + '<style id="appli-tard">\n' + tard + "\n</style>\n" + appli + "\n" + faits + "\n" + tournoi + "\n" + presences + "\n" + html[last_body:]
+html = html[:last_body] + '<style id="appli-tard">\n' + tard + "\n</style>\n" + appli + "\n" + faits + "\n" + tournoi + "\n" + presences + "\n" + acces + "\n" + html[last_body:]
 
 # 15) new version stamp, so open pages and installed apps show the "mise à jour" banner
 stamp = hashlib.sha1(html.encode("utf-8")).hexdigest()[:12]

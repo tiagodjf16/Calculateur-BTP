@@ -1,0 +1,301 @@
+<script id="acces-js">
+/* =====================================================================
+   ACCÈS DES COACHS : chaque coach est rattaché à ses équipes et ne voit que ses joueurs et ses équipes
+   - un coach sans équipe ne voit plus toutes les équipes du club (ce que faisait l'application) : aucune,
+     avec un message pour demander au bureau de lui en attribuer une ; à l'accueil, « Tes équipes : … » ;
+   - onglets d'un coach : « Foot animation » seulement pour l'école de foot (et seulement ses catégories),
+     « Vétérans » seulement pour l'équipe vétérans, « Stages » (coordonnées des familles) seulement si le bureau
+     le coche pour lui ; un onglet que le bureau a coché pour ce coach reste ouvert ;
+   - Effectifs : l'import du fichier Footclubs (il range les licences dans toutes les équipes du club) est réservé au bureau ;
+   - Accès et rôles : les coachs sans équipe sont signalés ; créer un coach demande son équipe ;
+   - catégories à plusieurs équipes (U13 · D1 à D4, U15 · R2, 2 et 3, U17 · D2 et 2) : le bureau peut cocher l'équipe du coach ;
+     il voit alors tous les joueurs de la catégorie (effectif, entraînements, licences), mais seulement les matchs et les
+     compos de son équipe (accueil, Compos, Entraînements).
+   Le filtrage se fait à l'écran : pour que le serveur ne transmette à un coach que les données de ses équipes,
+   il faut aussi modifier le dossier api du serveur.
+   Ajouté sans modifier le script de l'application (quelques lignes de l'application appellent ACCES_COACH).
+   ===================================================================== */
+(function(){
+  "use strict";
+  if (typeof S === "undefined" || typeof ONGLETS === "undefined") return;
+  const H = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const dire = (t, err) => { try { toast(t, err); } catch(e){} };
+  const OPT = ["stages"];                                                    // à cocher un par un par le bureau
+  const ROLES_COACH = ["entraineur", "joueur_entraineur"];
+  const EQUIPE_TABS = ["compos", "entrainements", "effectifs", "suivi-licences", "animation", "veterans"];
+  const estEcoleTout = n => /^\s*u\s?6\s*(à|a|-)\s*u\s?11\s*$/i.test(String(n || ""));
+  const estVet = n => /v[ée]t[ée]ran/i.test(String(n || ""));
+  const coachSeul = () => { try { return !S.ui.apercu && !S.editeur && !!peutCoacher() && !peutBureau(); } catch(e){ return false; } };
+  const mesEq = () => { try { return equipesAutorisees() || []; } catch(e){ return []; } };
+  const toutes = () => { try { return toutesEquipes() || []; } catch(e){ return []; } };
+  const sansEquipe = () => coachSeul() && toutes().length > 0 && (S.matchs || []).length > 0 && !mesEq().length;
+  const TOUTES_CATS = typeof CATS_AN !== "undefined" && Array.isArray(CATS_AN) ? CATS_AN.slice() : [];
+  const catsDe = eqs => TOUTES_CATS.filter(([c]) => eqs.some(e => estEcoleTout(e) || c === e || c.startsWith(e + " ")));
+  const coche = (p, k) => !!(p && Array.isArray(p.onglets) && p.onglets.length && p.onglets.includes(k));
+  /* les équipes d'une catégorie qui en a plusieurs (U13 · D1…, U15 · R2, U15 · 2…), d'après les matchs de championnat */
+  const eqDeM = m => { try { return eqDe(m); } catch(e){ return (m && m.equipe) || ""; } };
+  const rangSous = n => { const t = String(n); let x;
+    if ((x = t.match(/·\s*R(\d)/i))) return +x[1]; if ((x = t.match(/·\s*D(\d)/i))) return 10 + +x[1]; if ((x = t.match(/·\s*(\d+)\s*$/))) return 20 + +x[1]; return 50; };
+  let memoSous = null, memoListe = null;
+  const sousEquipes = () => {
+    const l = S.matchs || [];
+    if (memoSous && memoListe === l) return memoSous;
+    let ch = l; try { ch = matchsAvecEquipe(l); } catch(e){}
+    const map = new Map();
+    ch.forEach(m => { if (!m || /^(vet|pl|fal)-/.test(String(m.id || ""))) return; const d = eqDeM(m); if (!d || d === m.equipe) return;
+      if (!map.has(m.equipe)) map.set(m.equipe, new Set()); map.get(m.equipe).add(d); });
+    memoSous = new Map([...map].filter(([, x]) => x.size > 1).map(([c, x]) => [c, [...x].sort((a, b) => rangSous(a) - rangSous(b) || a.localeCompare(b))]));
+    memoListe = l;
+    return memoSous;
+  };
+  const categorieDe = n => { for (const [c, l] of sousEquipes()) if (l.includes(n)) return c; return n; };
+  const estSous = n => categorieDe(n) !== n;
+  /* ce que le bureau a coché pour ce coach (équipes ou catégories) */
+  const mesChoix = () => { let q = null; try { q = mesPerms(); } catch(e){} return q && Array.isArray(q.equipes) ? q.equipes : []; };
+  /* un match est-il celui de son équipe ? (coach rattaché à une équipe d'une catégorie qui en a plusieurs) */
+  const matchPermis = m => {
+    if (!m || !coachSeul()) return true;
+    const l = mesChoix(), cat = m.equipe, subs = l.filter(n => estSous(n) && categorieDe(n) === cat);
+    if (!subs.length || l.includes(cat)) return true;
+    const d = eqDeM(m);
+    return d === cat || subs.includes(d);                                       // un match sans équipe précisée : toute la catégorie
+  };
+  /* un compte de coach (pas du bureau) et les équipes qu'il gère, comme les calcule l'application */
+  const roleDe = c => { try { return roleAffiche(c) || c.role || ""; } catch(e){ return c.role || ""; } };
+  const estCoachCompte = c => { const r = roleDe(c); return /entraineur/.test(r) && !/bureau/.test(r); };
+  const equipesDuCompte = c => {
+    let q = null; try { q = permsDe(c.id); } catch(e){}
+    const t = toutes(), l = q && Array.isArray(q.equipes) && q.equipes.length ? [...new Set(q.equipes.map(categorieDe))].filter(n => t.includes(n)) : [];
+    return l.length ? l : (c.equipe && t.includes(c.equipe) ? [c.equipe] : []);
+  };
+
+  /* les onglets qu'un compte de coach verra vraiment (mêmes règles que ACCES_COACH.onglets) */
+  const ongletsDuCompte = c => {
+    let q = null; try { q = permsDe(c.id); } catch(e){}
+    const ch = q && Array.isArray(q.onglets) && q.onglets.length ? q.onglets : null, eqs = equipesDuCompte(c);
+    return ONGLETS.filter(o => o[2] === "entraineur").filter(o => {
+      const k = o[0];
+      if (ch && k !== "tableau" && !ch.includes(k)) return false;
+      if (OPT.includes(k)) return !!(ch && ch.includes(k));
+      if (k === "animation") return !!(ch && ch.includes(k)) || catsDe(eqs).length > 0;
+      if (k === "veterans") return !!(ch && ch.includes(k)) || eqs.some(estVet);
+      return true;
+    });
+  };
+  const nomOng = k => { try { return nomOnglet(k); } catch(e){ return k; } };
+
+  window.ACCES_COACH = {
+    optIn: OPT,
+    coachSeul,
+    categorieDe,
+    matchPermis,
+    sousEquipes,
+    /* les onglets à cocher un par un, pour le compte dont la fenêtre « Accès » est ouverte */
+    optInPour(id){ const c = (S.comptes || []).find(x => String(x.id) === String(id)); return c && c.role !== "bureau" ? OPT : []; },
+    /* appelé par ongletsVisibles() : les onglets d'un coach suivent ses équipes */
+    onglets(l, p){
+      if (!coachSeul()) return l;
+      const eqs = mesEq();
+      return l.filter(o => {
+        const k = o[0];
+        if (OPT.includes(k)) return coche(p, k);
+        if (k === "animation") return coche(p, k) || catsDe(eqs).length > 0;
+        if (k === "veterans") return coche(p, k) || eqs.some(estVet);
+        return true;
+      });
+    },
+  };
+
+  /* Foot animation : un éducateur ne voit que les catégories de ses équipes (le temps de dessiner l'onglet) */
+  if (typeof window.panAnimation === "function" && TOUTES_CATS.length){
+    const avantAn = window.panAnimation;
+    window.panAnimation = function(){
+      if (!coachSeul()) return avantAn.apply(this, arguments);
+      const l = catsDe(mesEq());
+      if (!l.length) return avantAn.apply(this, arguments);                // ouvert à la main par le bureau : toutes les catégories
+      CATS_AN.splice(0, CATS_AN.length, ...l);
+      try { return avantAn.apply(this, arguments); } finally { CATS_AN.splice(0, CATS_AN.length, ...TOUTES_CATS); }
+    };
+  }
+
+  /* Compos : les compos des matchs de son équipe ; Entraînements : les matchs de son équipe (les séances : toute la catégorie) */
+  const compoPermise = c => { if (!c || !c.matchId) return true; const m = (S.matchs || []).find(x => x.id === c.matchId); return !m || matchPermis(m); };
+  if (typeof window.panCompos === "function" && typeof ONG !== "undefined"){
+    const avantCo = window.panCompos;
+    window.panCompos = function(){
+      const h = avantCo.apply(this, arguments);
+      if (!coachSeul() || !mesChoix().some(estSous)) return h;
+      return ONG.transformer(h, r => {
+        r.querySelectorAll("[data-c]").forEach(a => { const c = (S.compos || []).find(x => x && x.id === a.dataset.c); if (c && !compoPermise(c)) a.remove(); });
+        const reste = [...r.querySelectorAll("[data-c]")].map(a => (S.compos || []).find(x => x && x.id === a.dataset.c)).filter(Boolean);
+        r.querySelectorAll('[data-a="compo-filtre"]').forEach(b => { const sp = b.querySelector("span"); if (sp) sp.textContent = String(b.dataset.k ? reste.filter(c => c.equipe === b.dataset.k).length : reste.length); });
+      });
+    };
+  }
+  if (typeof window.panEntrainements === "function" && typeof ONG !== "undefined"){
+    const avantEn = window.panEntrainements;
+    window.panEntrainements = function(){
+      const h = avantEn.apply(this, arguments);
+      if (!coachSeul() || !mesChoix().some(estSous)) return h;
+      return ONG.transformer(h, r => { r.querySelectorAll("[data-pres-m]").forEach(a => { const m = (S.matchs || []).find(x => x.id === a.dataset.presM); if (m && !matchPermis(m)) a.remove(); }); });
+    };
+  }
+
+  /* un coach sans équipe : un message à la place des onglets d'équipe */
+  const vide = () => {
+    const t = "Ton compte de coach n'est rattaché à aucune équipe : tu ne vois donc aucun joueur. Demande au bureau de t'attribuer ton équipe (Réglages, puis Accès et rôles).";
+    return `<div class="ac-vide">${typeof ONG !== "undefined" && ONG.vide ? ONG.vide("Aucune équipe attribuée", H(t)) : `<p>${H(t)}</p>`}</div>`;
+  };
+  if (typeof window.rendrePanneau === "function"){
+    const avantRP = window.rendrePanneau;
+    window.rendrePanneau = function(){
+      try {
+        if (EQUIPE_TABS.includes(S.ui.onglet) && sansEquipe()){
+          const p = document.getElementById("panneau"); if (p){ p.innerHTML = vide(); return; }
+        }
+      } catch(e){}
+      return avantRP.apply(this, arguments);
+    };
+  }
+  /* accueil : ses équipes, ou le message s'il n'en a pas */
+  if (typeof window.panTableau === "function"){
+    const avantPT = window.panTableau;
+    window.panTableau = function(){
+      const h = avantPT.apply(this, arguments);
+      try {
+        if (!coachSeul() || !toutes().length) return h;
+        const eqs = mesEq(), t = toutes();
+        const noms = [...new Set(mesChoix().filter(n => t.includes(categorieDe(n))))], vus = noms.length ? noms : eqs;
+        const cats = [...new Set(vus.filter(estSous).map(categorieDe))];
+        return (eqs.length
+          ? `<p class="ac-mes"><span>${vus.length > 1 ? "Tes équipes" : "Ton équipe"}</span>${vus.map(e => `<b>${H(e)}</b>`).join("")}<small>${cats.length
+              ? `Tes joueurs : toute la catégorie ${H(cats.join(", "))} ; tes matchs et tes compos : ceux de ton équipe. `
+              : ""}Une équipe manque ? Demande au bureau de te l'attribuer.</small></p>`
+          : `<div class="ac-alerte" role="alert"><b>⚠️ Ton compte n'est rattaché à aucune équipe.</b><span>Tu ne vois donc aucun joueur. Demande au bureau de t'attribuer ton équipe (Réglages, puis Accès et rôles).</span></div>`) + h;
+      } catch(e){ return h; }
+    };
+  }
+
+  /* Effectifs : le fichier Footclubs (toutes les licences du club, rangées dans toutes les équipes) est importé par le bureau ;
+     un coach ajoute ses joueurs un par un dans son équipe */
+  if (typeof window.panEffectifs === "function" && typeof ONG !== "undefined"){
+    const avantEff = window.panEffectifs;
+    window.panEffectifs = function(){
+      if (!coachSeul()) return avantEff.apply(this, arguments);
+      if (S.ui.importLic || S.ui.effOuvert === "import"){ S.ui.importLic = null; S.ui.importCat = null; if (S.ui.effOuvert === "import") S.ui.effOuvert = null; }
+      const h = avantEff.apply(this, arguments);
+      return ONG.transformer(h, r => {
+        r.querySelectorAll('[data-a="eff-panneau"][data-k="import"], [data-a="repartir-import-lic"], [data-fichier-licencies]').forEach(b => b.remove());
+        const li = [...r.querySelectorAll('[data-ong-pli="eq-eff-aide"] li')].find(x => /Footclubs/.test(x.textContent));
+        if (li) li.innerHTML = "Ajoute les joueurs avec <b>« + Ajouter un joueur »</b>. Le fichier Footclubs (tout le club) est importé par le bureau.";
+      });
+    };
+  }
+  document.addEventListener("click", ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest('[data-a="repartir-import-lic"], [data-a="eff-panneau"][data-k="import"]');
+    if (b && coachSeul()){ ev.preventDefault(); ev.stopImmediatePropagation(); dire("L'import du fichier Footclubs est fait par le bureau.", true); }
+  }, true);
+
+  /* =====================================================================
+     ACCÈS ET RÔLES (bureau)
+     ===================================================================== */
+  if (typeof window.panComptes === "function" && typeof ONG !== "undefined"){
+    const avantPC = window.panComptes;
+    window.panComptes = function(){
+      const h = avantPC.apply(this, arguments);
+      try {
+        if (!Array.isArray(S.comptes) || !toutes().length) return h;
+        const sans = S.comptes.filter(c => +c.actif && estCoachCompte(c) && !equipesDuCompte(c).length);
+        return ONG.transformer(h, r => {
+          r.querySelectorAll(".cpt-carte[data-cpt]").forEach(d => {
+            const c = S.comptes.find(x => String(x.id) === d.dataset.cpt);
+            if (!c || !estCoachCompte(c)) return;
+            // « Ce qu'il peut ouvrir » : la liste exacte de ses onglets
+            const dt = [...d.querySelectorAll("dt")].find(x => /^\s*Onglets\s*$/i.test(x.textContent)), dd = dt && dt.nextElementSibling;
+            if (dd){ const l = ongletsDuCompte(c); dd.textContent = l.length > 1 ? `${l.length} onglets : ${l.map(o => nomOng(o[0])).join(", ")}` : "Seulement le tableau de bord"; }
+            if (equipesDuCompte(c).length) return;
+            d.classList.add("ac-sans-eq");
+            const sm = d.querySelector(".cpt-qui small"); if (sm) sm.insertAdjacentHTML("beforeend", ` <span class="ac-etiq">⚠️ aucune équipe</span>`);
+            const corps = d.querySelector(".cpt-corps");
+            if (corps) corps.insertAdjacentHTML("afterbegin", `<p class="ac-cpt-alerte">⚠️ Ce coach ne voit aucun joueur tant qu'il n'a pas d'équipe. Choisis son <b>équipe principale</b> ci-dessous puis « Enregistrer », ou plusieurs équipes avec « Onglets et équipes gérées ».</p>`);
+          });
+          if (!sans.length) return;
+          const zone = r.querySelector(".acc-chips") || r.querySelector(".acc-liste");
+          if (zone) zone.insertAdjacentHTML("beforebegin", `<div class="ac-bandeau" role="alert"><b>⚠️ ${sans.length > 1 ? sans.length + " coachs n'ont" : "1 coach n'a"} aucune équipe</b>
+            <span>Sans équipe, un coach ne voit aucun joueur. Touche son nom pour lui en attribuer une :</span>
+            <div class="ac-noms">${sans.map(c => `<button type="button" class="btn contour petit" data-ac-voir="${H(c.id)}">${H(c.nom || "?")}</button>`).join("")}</div></div>`);
+        });
+      } catch(e){ return h; }
+    };
+  }
+  document.addEventListener("click", ev => {
+    const v = ev.target && ev.target.closest && ev.target.closest("[data-ac-voir]"); if (!v) return;
+    const id = v.dataset.acVoir, sel = `.cpt-carte[data-cpt="${CSS.escape(id)}"]`;
+    if (!document.querySelector(sel) || !["tous", "coach"].includes(S.ui.cptFiltre || "tous")){ S.ui.cptFiltre = "coach"; S.ui.cptCherche = ""; try { rendrePanneau(); } catch(e){} }
+    const d = document.querySelector(sel);
+    if (d){ d.open = true; d.scrollIntoView({ block: "center", behavior: "smooth" }); const s = d.querySelector('[data-cpt-champ="equipe"]'); if (s) setTimeout(() => s.focus({ preventScroll: true }), 350); }
+  });
+  /* nouveau coach : son équipe d'abord */
+  document.addEventListener("submit", ev => {
+    const f = ev.target && ev.target.closest && ev.target.closest('form[data-form="compte-staff"]'); if (!f) return;
+    const role = (f.querySelector('[name="role"]') || {}).value, s = f.querySelector('[name="equipe"]');
+    if (ROLES_COACH.includes(role) && s && !s.value){
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      dire("Choisis l'équipe de ce coach : sans équipe, il ne verrait aucun joueur.", true); s.focus();
+    }
+  }, true);
+  /* fiche d'un compte : enregistrer un coach sans équipe demande confirmation */
+  document.addEventListener("click", ev => {
+    const b = ev.target && ev.target.closest && ev.target.closest('[data-a="cpt-enregistrer"],[data-a="cpt-valider"]'); if (!b) return;
+    const d = b.closest("[data-cpt]"); if (!d) return;
+    const role = (d.querySelector('[data-cpt-champ="role"]') || {}).value, eq = (d.querySelector('[data-cpt-champ="equipe"]') || {}).value;
+    if (!ROLES_COACH.includes(role) || eq) return;
+    let q = null; try { q = permsDe(d.dataset.cpt); } catch(e){}
+    if (q && Array.isArray(q.equipes) && q.equipes.some(n => toutes().includes(n))) return;
+    if (!confirm("Ce coach n'a aucune équipe : il ne verra aucun joueur.\n\nEnregistrer quand même ?")){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  /* cocher une équipe de la catégorie décoche « toute la catégorie » (et l'inverse) : il ne reste que ce qui a été choisi */
+  document.addEventListener("change", ev => {
+    const t = ev.target; if (!t || !t.matches || !t.matches("[data-eq-perm]") || !t.checked) return;
+    try {
+      const n = t.dataset.eqPerm, id = t.dataset.cptId, cle = "c" + id, p = S.permissions || {}, q = p[cle] || {};
+      const cpt = (S.comptes || []).find(x => String(x.id) === String(id)) || {};
+      const cat = categorieDe(n), sous = n !== cat, subs = sousEquipes().get(sous ? cat : n);
+      if (!subs) return;
+      const base = Array.isArray(q.equipes) && q.equipes.length ? q.equipes : (cpt.equipe ? [cpt.equipe] : []);
+      const garde = sous ? base.filter(x => x !== cat) : base.filter(x => !subs.includes(x));
+      S.permissions = { ...p, [cle]: { ...q, equipes: [...new Set([...garde, n])] } };
+      const fen = t.closest(".modale") || document;
+      fen.querySelectorAll("input[data-eq-perm]").forEach(i => { if (i !== t && (sous ? i.dataset.eqPerm === cat : subs.includes(i.dataset.eqPerm))) i.checked = false; });
+    } catch(err){}
+  }, true);
+  /* la fenêtre « Onglets et équipes gérées » d'un coach : ce que veulent dire les cases */
+  if (typeof window.modaleAccesHtml === "function" && typeof ONG !== "undefined"){
+    const avantMA = window.modaleAccesHtml;
+    window.modaleAccesHtml = function(){
+      const h = avantMA.apply(this, arguments);
+      try {
+        const c = (S.comptes || []).find(x => String(x.id) === String(S.ui.cptAcces));
+        if (!c || !estCoachCompte(c)) return h;
+        let pq = null; try { pq = permsDe(c.id); } catch(e){}
+        const choix = pq && Array.isArray(pq.equipes) ? pq.equipes : [];
+        const subs = sousEquipes();
+        return ONG.transformer(h, r => {
+          const q = r.querySelector(".bloc-equipes .quoi");
+          if (q) q.insertAdjacentHTML("beforeend", ` <b class="ac-note-eq">Il ne voit que les joueurs de ces équipes ; sans équipe cochée, il n'en voit aucun.</b>`
+            + (subs.size ? `<span class="ac-note-sous">${H([...subs.keys()].join(", "))} : coche l'équipe du coach (1, 2, 3…). Il verra tous les joueurs de la catégorie, mais seulement les matchs et les compos de son équipe.</span>` : ""));
+          r.querySelectorAll(".eq-cases input[data-eq-perm]").forEach(i => {
+            const cat = i.dataset.eqPerm, l = subs.get(cat); if (!l) return;
+            const lab = i.closest("label"); if (!lab) return;
+            const sp = lab.querySelector("span"); if (sp) sp.textContent = `${cat} · toute la catégorie`;
+            const grp = document.createElement("div"); grp.className = "ac-grp"; lab.before(grp); grp.appendChild(lab);
+            grp.insertAdjacentHTML("beforeend", `<span class="ac-ou">ou son équipe :</span>${l.map(n => `<label class="eq-case ac-sous"><input type="checkbox" data-eq-perm="${H(n)}" data-cpt-id="${H(c.id)}" ${choix.includes(n) ? "checked" : ""}><span>${H(n)}</span></label>`).join("")}`);
+          });
+          const st = r.querySelector('input[data-perm="stages"]'), sm = st && st.closest("label") && st.closest("label").querySelector("small");
+          if (sm) sm.insertAdjacentHTML("beforeend", `<em class="ac-note"> · coordonnées des familles : à cocher seulement pour qui organise le stage</em>`);
+        });
+      } catch(e){ return h; }
+    };
+  }
+})();
+</script>

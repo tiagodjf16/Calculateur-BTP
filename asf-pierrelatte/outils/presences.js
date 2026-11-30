@@ -2,14 +2,17 @@
 /* =====================================================================
    PRÉSENCES : répondre en un geste (joueurs et parents), voir et relancer (coachs et bureau)
    Espace joueur
+   - en haut de chaque onglet : son nom, « Ma licence » (la carte de licence, avec « Se déconnecter ») et les onglets
+     À venir, Entraînement, Compos, Messages, Résultats ; plus de barre d'onglets en bas de l'écran ;
    - onglet « À venir », celui qui s'ouvre : les entraînements, les matchs et les convocations des trois prochaines semaines,
      chacun avec deux gros boutons « Présent » / « Absent » ; une absence peut avoir son motif (malade, blessé…) ; en haut,
-     le nombre de réponses attendues (aussi en pastille sur l'onglet) ; la carte de licence s'ouvre avec « Ma licence » ;
+     le nombre de réponses attendues (aussi en pastille sur l'onglet) ;
+   - onglet « Entraînement » : les créneaux de chaque semaine et les prochaines séances, avec les mêmes boutons ;
    - convoqué : « Convoqué », le rendez-vous et le mot du coach (la réponse vaut pour la convocation et pour la dispo) ;
      les autres matchs de la catégorie ce jour-là ne sont plus demandés ;
    - pas de convocation : « Disponible ? » ; plusieurs équipes de la catégorie jouent le même jour (U15 R2, U15 2…) :
      une seule question pour la journée, la réponse va aux coachs de chacun de ces matchs ;
-   - l'onglet « Entraînement » disparaît (tout est dans « À venir ») ; « Match » devient « Résultats », sans sa question.
+   - « Match » devient « Résultats », sans sa question (elle est dans « À venir »).
    Espace club
    - Entraînements : sur chaque séance et chaque match, les présents, les absents (avec leur motif) et ceux qui n'ont pas
      répondu, en clair ; match avec convocation publiée : seulement les convoqués ; « Relancer » écrit dans le groupe de
@@ -170,81 +173,125 @@
         ${nbOui || nbNon ? `<p class="pj-equipe">Déjà ${[nbOui ? pl(nbOui, "présent") : "", nbNon ? pl(nbNon, "absent") : ""].filter(Boolean).join(" et ")} dans l'équipe</p>` : ""}
       </div></article>`;
   }
+  /* ---------- espace joueur : en haut, son nom et les onglets ; plus de barre en bas ---------- */
+  function semaines(evs){
+    const ici = lundi(auj()), g = new Map();
+    evs.forEach(e => { const l = lundi(e.date), k = l === ici ? "Cette semaine" : l === plusJ(ici, 7) ? "La semaine prochaine" : `Semaine du ${jourTxt(l).replace(/^lundi /, "")}`;
+      if (!g.has(k)) g.set(k, []); g.get(k).push(e); });
+    return [...g].map(([k, l]) => `<h3 class="pj-sem">${H(k)}</h3><div class="pj-liste">${l.map(carteEv).join("")}</div>`).join("");
+  }
   function rendreAgenda(){
     const z = document.getElementById("joueur"); if (!z) return;
-    const eq = monEq(), nom = moiNom(), evs = evenements().map(e => ({ ...e, equipe: eq })), attente = evs.filter(e => e.cles.length && !maReponse(e.cles));
-    const ici = lundi(auj()), groupes = new Map();
-    evs.forEach(e => { const l = lundi(e.date), k = l === ici ? "Cette semaine" : l === plusJ(ici, 7) ? "La semaine prochaine" : `Semaine du ${jourTxt(l).replace(/^lundi /, "")}`;
-      if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(e); });
+    const eq = monEq(), evs = evenements().map(e => ({ ...e, equipe: eq })), attente = evs.filter(e => e.cles.length && !maReponse(e.cles));
     z.innerHTML = `<div class="pj">
-      <div class="pj-tete"><span class="pj-av" aria-hidden="true">${H((nom || "?").split(/\s+/).filter(Boolean).map(x => x[0]).join("").slice(0, 2).toUpperCase())}</span>
-        <div class="pj-qui"><b>${H(nom || "Mon espace")}</b><small>${H(eq || "Équipe à indiquer")}</small></div>
-        <button type="button" class="pj-licence-bt" data-pj-licence aria-expanded="${!!S.ui.pjLicence}">${S.ui.pjLicence ? "Masquer la licence" : "Ma licence"}</button></div>
       <div class="pj-resume ${attente.length ? "attente" : "ok"}" role="status">${attente.length
         ? `<b>${pl(attente.length, "réponse attendue", "réponses attendues")}</b><small>Touche « Présent » ou « Absent » sous chaque rendez-vous : ton coach voit ta réponse tout de suite.</small>`
         : evs.length ? `<b>✓ Tout est à jour</b><small>Tu as répondu pour tous les rendez-vous à venir. Tu peux changer d'avis à tout moment.</small>`
         : `<b>Rien de prévu pour l'instant</b><small>Les entraînements et les matchs des trois prochaines semaines s'afficheront ici.</small>`}</div>
       ${!eq ? `<p class="pj-note">Ton équipe n'est pas encore indiquée sur ton compte : demande à ton coach ou au bureau.</p>` : ""}
-      ${[...groupes].map(([k, l]) => `<h3 class="pj-sem">${H(k)}</h3><div class="pj-liste">${l.map(carteEv).join("")}</div>`).join("")}
+      ${semaines(evs)}
+      <div class="carte pj-notif" id="bloc-notif"></div>
+    </div>`;
+    try { rendreNotif(); } catch(e){}
+  }
+  /* « Entraînement » : les créneaux de chaque semaine, puis les prochaines séances avec Présent / Absent */
+  const JOURS_L = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+  function rendreEntrainements(){
+    const z = document.getElementById("joueur"); if (!z) return;
+    const eq = monEq(), evs = evenements().filter(e => e.type === "ent").map(e => ({ ...e, equipe: eq })), attente = evs.filter(e => !maReponse(e.cles));
+    let cr = []; try { cr = (creneauxDe(eq) || []).slice(); } catch(e){}
+    cr.sort((a, b) => (+a.jour || 0) - (+b.jour || 0) || String(a.heure || "").localeCompare(String(b.heure || "")));
+    z.innerHTML = `<div class="pj">
+      <div class="pj-cr"><b class="pj-cr-t">Chaque semaine</b>${cr.length
+        ? `<ul>${cr.map(c => `<li><b>${H(JOURS_L[+c.jour || 0] || "")}</b><span>${H(hTxt(c.heure || "18:00"))}</span><small>${H(c.lieu || stade())}</small></li>`).join("")}</ul>`
+        : `<p>${eq ? `Aucun créneau d'entraînement enregistré pour ${H(eq)} : ton coach les ajoute dans l'espace club.` : "Ton équipe n'est pas encore indiquée sur ton compte : demande à ton coach ou au bureau."}</p>`}</div>
+      ${evs.length ? `<div class="pj-resume ${attente.length ? "attente" : "ok"}" role="status">${attente.length
+        ? `<b>${attente.length > 1 ? attente.length + " entraînements attendent" : "1 entraînement attend"} ta réponse</b><small>Touche « Présent » ou « Absent » : ton coach voit ta réponse tout de suite.</small>`
+        : `<b>✓ Tu as répondu pour tous les entraînements à venir</b><small>Tu peux changer d'avis à tout moment.</small>`}</div>` : ""}
+      ${semaines(evs)}
       <div class="carte pj-notif" id="bloc-notif"></div>
     </div>`;
     try { rendreNotif(); } catch(e){}
   }
   const nbAttente = () => { try { return evenements().filter(e => e.cles.length && !maReponse(e.cles)).length; } catch(e){ return 0; } };
 
-  /* ---------- espace joueur : les onglets « À venir », « Compos », « Messages », « Résultats » ---------- */
-  const ICO_AGENDA = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.2 2.2 4.8-4.8"/></svg>`;
-  const ICO_RES = '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>';
-  function majOnglets(on){
-    const n = nbAttente(), pastille = n ? `<span class="pj-pastille" aria-label="${pl(n, "réponse attendue", "réponses attendues")}">${n}</span>` : "";
-    [["nav-joueur", false], ["tabbar-joueur", true]].forEach(([id, bas]) => {
-      const z = document.getElementById(id); if (!z || !z.querySelector('[data-a="onglet-joueur"]')) return;
-      z.querySelectorAll('[data-a="onglet-joueur"][data-k="entrainement"]').forEach(b => b.remove());
-      const match = z.querySelector('[data-a="onglet-joueur"][data-k="match"]');
-      if (match){
-        const t = [...match.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (t) t.textContent = "Résultats";
-        const s = bas && match.querySelector("svg"); if (s) s.innerHTML = ICO_RES;
-      }
-      let ag = z.querySelector('[data-a="onglet-joueur"][data-k="agenda"]');
-      if (!ag){
-        const premier = z.querySelector('[data-a="onglet-joueur"]');
-        premier.insertAdjacentHTML("beforebegin", bas ? `<button type="button" class="pj-onglet" data-a="onglet-joueur" data-k="agenda">${ICO_AGENDA}À venir</button>`
-          : `<button role="tab" type="button" class="pj-onglet" aria-selected="false" data-a="onglet-joueur" data-k="agenda">À venir</button>`);
-        ag = z.querySelector('[data-a="onglet-joueur"][data-k="agenda"]');
-      }
-      ag.querySelectorAll(".pj-pastille").forEach(x => x.remove());
-      if (pastille) ag.insertAdjacentHTML("beforeend", pastille);
-      if (on === "agenda") z.querySelectorAll('[data-a="onglet-joueur"],[data-mg-onglet-joueur]').forEach(b => {
-        const o = b === ag; if (bas) b.classList.toggle("actif", o); else b.setAttribute("aria-selected", String(o)); });
-      const tous = z.querySelectorAll('[data-a="onglet-joueur"],[data-mg-onglet-joueur]'), dernier = tous[tous.length - 1];
-      if (match && dernier && dernier !== match) dernier.after(match);       // « Résultats » en dernier (après « Messages »)
-    });
-    const plus = document.getElementById("plus-joueur");
-    if (plus && !plus.querySelector("[data-pj-licence]")) plus.insertAdjacentHTML("afterbegin", `<a href="#" data-pj-licence="voir">Ma licence</a>`);
+  const ICO = {
+    agenda: '<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.2 2.2 4.8-4.8"/>',
+    entrainement: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.4 1.6M9.8 3h4.4M12 3v3"/>',
+    compos: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 12h16"/><circle cx="12" cy="12" r="3"/>',
+    messages: '<path d="M4 5h16v11H9.5L4 20z"/><path d="M8 9.5h8M8 12.5h5"/>',
+    match: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
+  };
+  /* « Messages » : quand la messagerie du site est ouverte à ce compte (comme elle le décide) */
+  const mgActive = () => !!(S.heberge && S.compte && !S.compte.doitChanger && ["joueur", "entraineur", "bureau"].includes(S.compte.role));
+  const ONGLETS_PJ = () => [["agenda", "À venir"], ["entrainement", "Entraînement"], ["compos", "Compos"], ...(mgActive() ? [["messages", "Messages"]] : []), ["match", "Résultats"]];
+  /* la zone du haut, juste au-dessus du contenu (la messagerie veut être seule dans #joueur) */
+  function zoneHaut(){
+    const z = document.getElementById("joueur"); if (!z || !z.parentNode) return null;
+    let h = document.getElementById("pj-haut");
+    if (!h){ h = document.createElement("div"); h.id = "pj-haut"; h.className = "wrap"; }
+    if (h.nextElementSibling !== z) z.parentNode.insertBefore(h, z);
+    return h;
   }
-  /* onglet « Résultats » : la question du match est maintenant dans « À venir » */
+  function rendreHaut(on){
+    const h = zoneHaut(); if (!h) return;
+    const eq = monEq(), nom = moiNom(), n = nbAttente();
+    h.hidden = false;
+    h.innerHTML = `<div class="pj-tete"><span class="pj-av" aria-hidden="true">${H((nom || "?").split(/\s+/).filter(Boolean).map(x => x[0]).join("").slice(0, 2).toUpperCase())}</span>
+        <div class="pj-qui"><b>${H(nom || "Mon espace")}</b><small>${H(eq || "Équipe à indiquer")}</small></div>
+        <button type="button" class="pj-licence-bt" data-pj-licence aria-expanded="${!!S.ui.pjLicence}">${S.ui.pjLicence ? "Masquer la licence" : "Ma licence"}</button></div>
+      <nav class="pj-onglets" aria-label="Espace joueur">${ONGLETS_PJ().map(([k, l]) => {
+        const actif = k === on, attr = k === "messages" ? "data-mg-onglet-joueur" : `data-a="onglet-joueur" data-k="${k}"`;
+        return `<button type="button" class="pj-ong${actif ? " actif" : ""}" ${attr}${actif ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg><span>${l}</span>${k === "agenda" && n
+          ? `<b class="pj-pastille" aria-label="${pl(n, "réponse attendue", "réponses attendues")}">${n}</b>` : ""}</button>`;
+      }).join("")}</nav>`;
+    // la pastille des messages non lus, que la messagerie vient de mettre sur son propre onglet
+    const src = document.querySelector("#nav-joueur [data-mg-onglet-joueur] .mg-badge"), dst = h.querySelector("[data-mg-onglet-joueur]");
+    if (src && dst && !src.hidden) dst.appendChild(src.cloneNode(true));
+  }
+  /* les onglets du haut de la page (ordinateur) et du menu : mêmes noms, sans doublon à l'écran */
+  function majNav(on){
+    const z = document.getElementById("nav-joueur"); if (!z || !z.querySelector('[data-a="onglet-joueur"]')) return;
+    const match = z.querySelector('[data-a="onglet-joueur"][data-k="match"]');
+    if (match){ const t = [...match.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); if (t) t.textContent = "Résultats"; }
+    let ag = z.querySelector('[data-a="onglet-joueur"][data-k="agenda"]');
+    if (!ag){ z.querySelector('[data-a="onglet-joueur"]').insertAdjacentHTML("beforebegin", `<button role="tab" type="button" aria-selected="false" data-a="onglet-joueur" data-k="agenda">À venir</button>`);
+      ag = z.querySelector('[data-a="onglet-joueur"][data-k="agenda"]'); }
+    z.querySelectorAll('[data-a="onglet-joueur"],[data-mg-onglet-joueur]').forEach(b => b.setAttribute("aria-selected", String(b.dataset.k ? b.dataset.k === on : on === "messages")));
+    const tous = z.querySelectorAll('[data-a="onglet-joueur"],[data-mg-onglet-joueur]'), dernier = tous[tous.length - 1];
+    if (match && dernier && dernier !== match) dernier.after(match);         // « Résultats » en dernier
+  }
+  /* onglet « Résultats » : la question du match est dans « À venir » */
   function nettoyerResultats(){
     const z = document.getElementById("joueur"); if (!z) return;
     const h = [...z.children].find(x => x.matches("h2.sous") && /match du week-end/i.test(x.textContent));
     if (!h) return;
     const s = h.nextElementSibling; if (s && (s.matches(".info-carte") || s.matches("p.vide"))) s.remove();
-    h.outerHTML = `<p class="pj-renvoi"><span>Pour dire si tu es là aux matchs et aux entraînements :</span><button type="button" class="btn bleu petit" data-a="onglet-joueur" data-k="agenda">Ouvrir « À venir »</button></p>`;
+    h.remove();
   }
   const avantJoueur = window.rendreJoueur;
   window.rendreJoueur = function(){
-    if (!S.ui.ongletJoueur || S.ui.ongletJoueur === "entrainement") S.ui.ongletJoueur = "agenda";
+    if (!S.ui.ongletJoueur) S.ui.ongletJoueur = "agenda";
     const r = avantJoueur.apply(this, arguments);
     try {
       const on = S.ui.ongletJoueur, ok = typeof niveau === "function" && !!niveau() && !!S.db;
-      document.body.classList.toggle("pj-licence-cachee", ok && on === "agenda" && !S.ui.pjLicence);
-      if (ok){ majOnglets(on); if (on === "agenda") rendreAgenda(); else if (on === "match") nettoyerResultats(); }
+      document.body.classList.toggle("pj-licence-cachee", ok && !S.ui.pjLicence);
+      if (!ok){ const h = document.getElementById("pj-haut"); if (h) h.hidden = true; return r; }
+      majNav(on); rendreHaut(on);
+      if (on === "agenda") rendreAgenda();
+      else if (on === "entrainement") rendreEntrainements();
+      else if (on === "match") nettoyerResultats();
+      if (on === "compos" || on === "match"){                                // les notifications en bas, comme dans « À venir »
+        const z = document.getElementById("joueur"), bn = z && z.querySelector("#bloc-notif");
+        if (bn){ bn.classList.add("pj-notif"); bn.removeAttribute("style"); z.appendChild(bn); }
+      }
     } catch(err){ if (window.console) console.warn("présences", err); }
     return r;
   };
   // l'application démarre sur « Match » : c'est « À venir » qui s'ouvre (déjà affiché ? on le refait)
   if (S.ui && (!S.ui.ongletJoueur || S.ui.ongletJoueur === "match")) S.ui.ongletJoueur = "agenda";
   try { if (document.querySelector('#nav-joueur [data-a="onglet-joueur"]')) rendreJoueur(); } catch(e){}
-  /* téléphone : « Plus » ouvre le menu (le petit menu d'origine n'y est plus affiché), avec « Ma licence » */
+  /* le menu du téléphone (bouton en haut) : « Ma licence » aussi */
   if (typeof window.contenuMenuMobile === "function"){
     const avantCM = window.contenuMenuMobile;
     window.contenuMenuMobile = function(){
@@ -254,13 +301,6 @@
       return h;
     };
   }
-  document.addEventListener("click", ev => {
-    const b = ev.target && ev.target.closest && ev.target.closest("#btn-plus-joueur"), z = document.getElementById("plus-joueur");
-    if (!b || !z || getComputedStyle(z).display !== "none" || typeof ouvrirMenuMobile !== "function") return;
-    z.classList.remove("ouvert");
-    if (document.body.classList.contains("drawer-ouvert")) fermerMenuMobile(); else ouvrirMenuMobile();
-    b.setAttribute("aria-expanded", String(document.body.classList.contains("drawer-ouvert")));
-  });
   const clesDe = el => { try { return JSON.parse(el.closest("[data-pj-cles]").dataset.pjCles) || []; } catch(e){ return []; } };
   document.addEventListener("click", ev => {
     const t = ev.target && ev.target.closest ? ev.target : null; if (!t) return;
@@ -275,8 +315,7 @@
       repondre(cles, "absent", m); return; }
     const li = t.closest("[data-pj-licence]");
     if (li){
-      ev.preventDefault(); S.ui.pjLicence = li.dataset.pjLicence === "voir" ? true : !S.ui.pjLicence; S.ui.ongletJoueur = "agenda";
-      const pj = document.getElementById("plus-joueur"); if (pj) pj.classList.remove("ouvert");
+      ev.preventDefault(); S.ui.pjLicence = li.dataset.pjLicence === "voir" ? true : !S.ui.pjLicence;
       try { rendreJoueur(); } catch(e){}
       if (S.ui.pjLicence) setTimeout(() => { const c = document.getElementById("jr-carte"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); }, 50);
     }
@@ -373,7 +412,7 @@
     const dans = d => !!d && d >= a && d <= fin, evs = [];
     for (let k = 0; k < 2; k++){ let l = []; try { l = seancesSemaine(eq, plusJ(a, 7 * k)); } catch(e){}
       l.forEach(s => { if (dans(s.date) && !evs.some(x => x.ent && x.ent.cle === s.cle)) evs.push({ d: s.date, h: s.heure, ent: s }); }); }
-    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m)).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
+    (S.matchs || []).filter(m => m && m.equipe === eq && dans(m.date) && !estJoue(m) && (!window.ACCES_COACH || ACCES_COACH.matchPermis(m))).forEach(m => evs.push({ d: m.date, h: m.heure, m }));
     evs.push(...extrasEquipe(eq, Array.from({ length: 7 }, (_, k) => plusJ(a, k))).filter(x => dans(x.d)));
     return evs.sort((x, y) => (x.d + (x.h || "")).localeCompare(y.d + (y.h || "")));
   }
@@ -382,6 +421,7 @@
     const a = auj(), fin = plusJ(a, 6), ici = lundi(a);
     let eqs = []; try { eqs = mesEquipesCoach() || []; } catch(e){}
     if (!eqs.length){ try { eqs = equipesAutorisees() || []; } catch(e){} }
+    if (window.ACCES_COACH) eqs = [...new Set(eqs.map(n => ACCES_COACH.categorieDe(n)))];   // « U15 · 2 » : les séances et les joueurs de U15
     const l = eqs.map(eq => ({ eq, evs: evsEquipe(eq, a, fin) })).filter(x => x.evs.length);
     if (!l.length) return "";
     const ligne = (eq, ev, avecEq) => { const { p, sansListe } = evPresences(eq, ev), d = jd2(ev.d), sem = Math.round((jd2(lundi(ev.d)) - jd2(ici)) / 6048e5);
