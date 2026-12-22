@@ -1,0 +1,777 @@
+(() => {
+'use strict';
+
+/* ---------- outils */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const euros = n => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
+const milliers = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+const stock = (() => {
+  let ok = false; const mem = {};
+  try { localStorage.setItem('_ppf', '1'); localStorage.removeItem('_ppf'); ok = true; } catch (e) { /* aperçu sans stockage */ }
+  return {
+    lire(k, d) { try { const v = ok ? localStorage.getItem(k) : mem[k]; return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    ecrire(k, v) { const s = JSON.stringify(v); try { if (ok) { localStorage.setItem(k, s); return; } } catch (e) { /* plein */ } mem[k] = s; },
+  };
+})();
+const etat = Object.assign({ profil: {}, inscriptions: [], panier: [], alertes: [], attente: [], prises: {}, score: { nous: 'Nous', eux: 'Eux', menes: [] }, geste: false, brouillon: null }, stock.lire('ppf-proto-1', {}));
+const sauve = () => stock.ecrire('ppf-proto-1', etat);
+
+/* ---------- dates */
+const jour = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const F = (o) => new Intl.DateTimeFormat('fr-FR', o);
+const MOIS = F({ month: 'long' }), MOISC = F({ month: 'short' }), JSEM = F({ weekday: 'short' });
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const numJour = d => (d.getDate() === 1 ? '1er' : String(d.getDate()));
+function quand(e, long = true) {
+  const a = jour(e.debut), b = jour(e.fin), an = a.getFullYear();
+  const js = d => cap(JSEM.format(d).replace('.', '')) + '.';
+  if (e.debut === e.fin) return `${js(a)} ${numJour(a)} ${MOIS.format(a)}${long ? ' ' + an : ''}`;
+  const nb = Math.round((b - a) / 864e5);
+  if (nb === 1 && a.getMonth() === b.getMonth()) return `${js(a)} ${numJour(a)} et ${js(b).toLowerCase()} ${numJour(b)} ${MOIS.format(b)}${long ? ' ' + an : ''}`;
+  if (a.getMonth() === b.getMonth()) return `Du ${numJour(a)} au ${numJour(b)} ${MOIS.format(b)}${long ? ' ' + an : ''}`;
+  return `Du ${numJour(a)} ${MOIS.format(a)} au ${numJour(b)} ${MOIS.format(b)}${long ? ' ' + an : ''}`;
+}
+const court = s => { const d = jour(s); return `${numJour(d)} ${MOIS.format(d)}`; };
+const jMoins = s => Math.ceil((jour(s) - new Date(new Date().toDateString())) / 864e5);
+
+/* ---------- étapes */
+const parId = id => ETAPES.find(e => e.id === id);
+const restantes = e => (e.restantes == null ? null : Math.max(0, e.restantes - (etat.prises[e.id] || 0)));
+const inscrit = e => etat.inscriptions.find(i => i.etape === e.id);
+function infoEtat(e) {
+  if (inscrit(e)) return { c: 'ouvert', t: 'Vous êtes inscrit' };
+  const r = restantes(e);
+  switch (e.etat) {
+    case 'ouvert': return (e.places && r / e.places <= .15) ? { c: 'dernieres', t: 'Dernières places' } : { c: 'ouvert', t: 'Inscriptions ouvertes' };
+    case 'complet': return { c: 'complet', t: 'Complet' };
+    case 'bientot': return { c: 'bientot', t: `Ouvre le ${court(e.ouverture)}` };
+    case 'qualif': return { c: 'qualif', t: 'Sur qualification' };
+    default: return { c: 'termine', t: 'Terminée' };
+  }
+}
+const puces = e => e.circuits.map(c => `<span class="puce ${c}">${CIRCUITS[c].nom}</span>`).join('') + `<span class="puce">${esc(e.format)}</span>` + (e.exemple ? '<span class="puce ex">Exemple</span>' : '');
+const joueursPar = f => (/doublette/i.test(f) ? 2 : /t[êe]te/i.test(f) ? 1 : 3);
+function blocDate(e) {
+  const a = jour(e.debut), b = jour(e.fin);
+  const txt = e.debut === e.fin ? String(a.getDate()) : (a.getMonth() === b.getMonth() ? `${a.getDate()}-${b.getDate()}` : `${a.getDate()}-${b.getDate()}`);
+  return `<div class="date"><b class="chiffre${txt.length > 2 ? ' long' : ''}">${txt}</b><span>${MOISC.format(a).replace('.', '')}</span></div>`;
+}
+function carteEtape(e) {
+  const i = infoEtat(e), r = restantes(e);
+  let pied = `<span class="etat ${i.c}"><i></i>${i.t}</span>`;
+  if (e.etat === 'ouvert' && r != null && !inscrit(e)) pied += `<span class="petit doux">${r} place${r > 1 ? 's' : ''} restante${r > 1 ? 's' : ''}</span>`;
+  if (e.etat === 'termine' && e.resultats) pied = `<span class="etat termine">Résultats disponibles</span>`;
+  return `<button class="carte etape ${e.etat}" data-go="etape/${e.id}">
+    ${blocDate(e)}
+    <div class="corps"><h4 class="affiche">${esc(e.ville)}</h4><div class="sous">${esc(e.niveau)}</div><div class="pied">${pied}</div><div class="pied">${puces(e)}</div></div>
+  </button>`;
+}
+
+/* ---------- navigation */
+const vue = $('#vue'), barre = $('#barre'), app = $('#app'), fixe = $('#fixe');
+const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['etapes', 'Étapes', 'etapes'], ['billets', 'Billets', null], ['classement', 'Classement', 'classement'], ['plus', 'Plus', 'plus']];
+const pile = [];
+let courante = null;
+function aller(route, opt = {}) {
+  if (courante && !opt.remplace && !opt.retour) pile.push({ route: courante, y: vue.scrollTop });
+  if (opt.racine) pile.length = 0;
+  courante = route;
+  try { history.replaceState(null, '', '#/' + route); } catch (e) { /* aperçu */ }
+  rendre(opt);
+}
+function retour() {
+  const b = etat.brouillon;
+  if (courante.startsWith('inscription/') && b && b.pas > 1) { lisForm(); b.pas--; sauve(); return rendre({ retour: true, silence: true }); }
+  const p = pile.pop();
+  if (!p) return aller('accueil', { racine: true, retour: true });
+  courante = p.route; try { history.replaceState(null, '', '#/' + p.route); } catch (e) { /* aperçu */ }
+  rendre({ retour: true, y: p.y });
+}
+let nettoie = null;
+function rendre(opt = {}) {
+  if (nettoie) { nettoie(); nettoie = null; }
+  const [nom, ...args] = courante.split('/');
+  const v = (VUES[nom] || VUES.accueil)(...args) || {};
+  app.classList.toggle('sans-onglets', !!v.sansOnglets);
+  vue.className = 'vue' + (v.pleine ? ' pleine' : '');
+  vue.innerHTML = `<div class="page${opt.retour ? ' retour' : ''}${v.fixe ? ' avec-fixe' : ''}">${v.html}</div>`;
+  fixe.innerHTML = v.fixe ? `<div class="fixe">${v.fixe}</div>` : '';
+  dessineBarre(v);
+  dessineOnglets(v.onglet);
+  vue.scrollTop = opt.y || 0;
+  majBarre();
+  if (v.apres) nettoie = v.apres(vue) || null;
+  if (!opt.silence) vue.focus({ preventScroll: true });
+}
+function dessineBarre(v) {
+  const nb = etat.alertes.length + etat.attente.length;
+  const cloche = `<button class="rond" data-act="alertes" aria-label="Mes alertes${nb ? ` (${nb})` : ''}">${ic('cloche')}${nb ? `<span class="pastille">${nb}</span>` : ''}</button>`;
+  barre.dataset.image = v.pleine ? '1' : '';
+  if (v.racine) {
+    barre.innerHTML = `<img class="logo" src="${IMG.logo}" alt="" width="34" height="34"><span class="affiche marque">PPF <span>Tour</span></span><span class="vide"></span>${v.action || ''}${cloche}<button class="rond" data-go="profil" aria-label="Mon profil">${ic('profil')}</button>`;
+  } else {
+    barre.innerHTML = `<button class="rond" data-act="retour" aria-label="${v.fermer ? 'Fermer' : 'Retour'}">${ic(v.fermer ? 'fermer' : 'retour')}</button><h1 class="affiche">${esc(v.titre || '')}</h1>${v.action || ''}`;
+  }
+}
+function majBarre() {
+  const img = barre.dataset.image === '1';
+  const haut = vue.scrollTop < 40;
+  barre.classList.toggle('pleine', !(img && haut));
+  barre.classList.toggle('sur-image', img && haut);
+}
+vue.addEventListener('scroll', majBarre, { passive: true });
+function dessineOnglets(actif) {
+  const n = etat.inscriptions.length;
+  $('#onglets').innerHTML = ONGLETS.map(([r, nom, icone]) => icone
+    ? `<button data-go="${r}" data-racine="1" ${actif === r ? 'aria-current="page"' : ''}>${ic(icone)}<span>${nom}</span></button>`
+    : `<button class="centre" data-go="${r}" data-racine="1" ${actif === r ? 'aria-current="page"' : ''} aria-label="Mes billets${n ? ` (${n})` : ''}"><span class="boule" style="background-image:url(${IMG.boule})"></span>${n ? `<span class="pastille">${n}</span>` : ''}<span>${nom}</span></button>`).join('');
+}
+
+/* ---------- messages et feuille */
+let tToast;
+function toast(msg, icone = 'ok') {
+  const t = $('#toast'); t.innerHTML = `${ic(icone)}<span>${esc(msg)}</span>`; t.classList.add('ouvert');
+  clearTimeout(tToast); tToast = setTimeout(() => t.classList.remove('ouvert'), 2800);
+}
+let dernierFocus = null;
+function feuille(html) {
+  const f = $('#feuille'); dernierFocus = document.activeElement;
+  f.innerHTML = `<span class="poignee"></span>${html}`; f.classList.add('ouvert'); $('#voile').classList.add('ouvert'); f.scrollTop = 0;
+  setTimeout(() => f.focus({ preventScroll: true }), 60);
+}
+function fermeFeuille() {
+  $('#feuille').classList.remove('ouvert'); $('#voile').classList.remove('ouvert');
+  if (dernierFocus && document.contains(dernierFocus)) dernierFocus.focus({ preventScroll: true });
+}
+$('#voile').addEventListener('click', fermeFeuille);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#feuille').classList.contains('ouvert')) fermeFeuille(); });
+
+/* ---------- image d'accueil : 48 vues autour des boules */
+const orbite = { pos: 0, imgs: [], n: ORBITE.length };
+function monteOrbite(zone) {
+  const cv = $('canvas', zone), ctx = cv.getContext('2d'), N = orbite.n;
+  let vivant = true, vit = 0, raf = 0, dernier = -1;
+  const mod = i => ((Math.round(i) % N) + N) % N;
+  function charge(i) {
+    if (orbite.imgs[i]) return orbite.imgs[i];
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => { im.pret = true; if (vivant && mod(orbite.pos) === i) dessine(true); };
+    im.src = ORBITE[i]; orbite.imgs[i] = im; return im;
+  }
+  function dessine(force) {
+    const i = mod(orbite.pos); if (i === dernier && !force) return;
+    let im = charge(i);
+    if (!im.pret) { for (let k = 1; k < N / 2; k++) { const a = orbite.imgs[mod(i + k)], b = orbite.imgs[mod(i - k)]; if (a && a.pret) { im = a; break; } if (b && b.pret) { im = b; break; } } }
+    if (im.pret) { ctx.drawImage(im, 0, 0, cv.width, cv.height); dernier = i; }
+  }
+  // chargement progressif : la vue courante d'abord, puis de proche en proche
+  let k = 0; const ordre = [0]; for (let d = 1; d <= N / 2; d++) { ordre.push(d); if (d !== N - d) ordre.push(N - d); }
+  (function suite() { if (!vivant || k >= ordre.length) return; const im = charge(mod(Math.round(orbite.pos) + ordre[k++])); if (im.pret) suite(); else { const f = im.onload; im.onload = () => { f(); setTimeout(suite, 12); }; im.onerror = () => setTimeout(suite, 12); } })();
+  dessine(true);
+
+  let x0 = 0, p0 = 0, tx = 0, tt = 0, glisse = false;
+  const pas = () => zone.clientWidth / (N * 0.42);
+  function bas(e) { if (e.target.closest('button, a')) return; glisse = true; x0 = tx = e.clientX; p0 = orbite.pos; tt = e.timeStamp; vit = 0; cancelAnimationFrame(raf); try { zone.setPointerCapture(e.pointerId); } catch (er) { /* rien */ } }
+  function bouge(e) {
+    if (!glisse) return;
+    orbite.pos = p0 - (e.clientX - x0) / pas(); dessine();
+    const dt = Math.max(1, e.timeStamp - tt); vit = -(e.clientX - tx) / pas() / dt; tx = e.clientX; tt = e.timeStamp;
+    if (!etat.geste && Math.abs(e.clientX - x0) > 30) { etat.geste = true; sauve(); const g = $('.geste', zone); if (g) g.classList.add('vu'); }
+  }
+  function haut() { if (!glisse) return; glisse = false; if (calme) return; let t = performance.now(); (function inertie(now) { const dt = now - t; t = now; orbite.pos += vit * dt; vit *= Math.pow(.994, dt); dessine(); if (Math.abs(vit) > .0006 && vivant) raf = requestAnimationFrame(inertie); })(t); }
+  zone.addEventListener('pointerdown', bas); zone.addEventListener('pointermove', bouge);
+  zone.addEventListener('pointerup', haut); zone.addEventListener('pointercancel', haut);
+  cv.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { orbite.pos += e.key === 'ArrowLeft' ? -1 : 1; dessine(); e.preventDefault(); } });
+  // à l'ouverture, la caméra glisse d'un quart de tour puis se pose
+  if (!calme && !orbite.vu) {
+    orbite.vu = true; const t0 = performance.now(), d = 2600, de = -13; orbite.pos = de;
+    (function intro(now) { if (!vivant || glisse) return; const u = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - u, 3); orbite.pos = de * (1 - e); dessine(); if (u < 1) raf = requestAnimationFrame(intro); })(t0);
+  }
+  return () => { vivant = false; cancelAnimationFrame(raf); };
+}
+
+/* ---------- carte de France en relief */
+const VILLE_CARTE = { 'Nice Métropole': 'Nice' };
+function carte3d(liste) {
+  const [, , W, H] = FRANCE.viewBox;
+  const svg = cls => `<svg class="${cls}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${FRANCE.path}"/></svg>`;
+  const parVille = {};
+  liste.forEach(e => { const k = VILLE_CARTE[e.ville] || e.ville; if (FRANCE.villes[k]) (parVille[k] = parVille[k] || []).push(e); });
+  const ordre = { ouvert: 0, qualif: 1, bientot: 2, complet: 3, termine: 4 };
+  const pins = Object.entries(parVille).map(([v, es]) => {
+    const [x, y] = FRANCE.villes[v]; const meilleur = es.slice().sort((a, b) => ordre[a.etat] - ordre[b.etat])[0];
+    return `<div class="epingle ${meilleur.etat}" data-ville="${esc(v)}" style="left:${(x / W * 100).toFixed(2)}%;top:${(y / H * 100).toFixed(2)}%"><button aria-label="${esc(v)} : ${es.length} étape${es.length > 1 ? 's' : ''}"><span class="nom">${esc(v)}</span><span class="tete"></span><span class="tige"></span></button></div>`;
+  }).join('');
+  return { html: `<div class="carte3d" id="carte3d" style="--a:-8deg"><div class="plan">${[5, 4, 3, 2, 1].map(z => `<svg class="couche" style="--z:${z}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${FRANCE.path}"/></svg>`).join('')}${svg('dessus')}${pins}</div><span class="aide">${ic('tourne', 's')} Faites pivoter la carte, touchez une ville</span></div><div id="villeChoisie"></div>`, parVille };
+}
+function monteCarte(racine, parVille) {
+  const c = $('#carte3d', racine); if (!c) return;
+  let a = -8, x0 = 0, a0 = 0, glisse = false, bouge = 0;
+  c.addEventListener('pointerdown', e => { glisse = true; bouge = 0; x0 = e.clientX; a0 = a; });
+  c.addEventListener('pointermove', e => { if (!glisse) return; bouge = Math.abs(e.clientX - x0); if (bouge > 6) { c.classList.add('glisse'); a = Math.max(-46, Math.min(30, a0 + (e.clientX - x0) * .3)); c.style.setProperty('--a', a + 'deg'); } });
+  const fin = () => { glisse = false; c.classList.remove('glisse'); };
+  c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin); c.addEventListener('pointerleave', fin);
+  function choisir(v) {
+    $$('.epingle', c).forEach(p => p.classList.toggle('actif', p.dataset.ville === v));
+    $('#villeChoisie', racine).innerHTML = `<div class="liste" style="margin-top:6px">${parVille[v].map(carteEtape).join('')}</div>`;
+  }
+  c.addEventListener('click', e => { const p = e.target.closest('.epingle'); if (p && bouge < 8) choisir(p.dataset.ville); });
+  const premier = Object.keys(parVille).find(v => parVille[v].some(e => e.etat === 'ouvert')) || Object.keys(parVille)[0];
+  if (premier) choisir(premier);
+}
+
+/* ---------- code QR (version 1, correction L) : le numéro d'inscription */
+function qr(texte) {
+  const T = 21, donnees = [...texte].map(c => c.charCodeAt(0) & 255).slice(0, 17), bits = [];
+  const pousse = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+  pousse(4, 4); pousse(donnees.length, 8); donnees.forEach(b => pousse(b, 8));
+  for (let i = 0; i < 4 && bits.length < 152; i++) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  const mots = []; for (let i = 0; i < bits.length; i += 8) mots.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  for (let p = 0; mots.length < 19; p++) mots.push(p % 2 ? 0x11 : 0xEC);
+  const exp = [], log = []; let x = 1;
+  for (let i = 0; i < 255; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; }
+  for (let i = 255; i < 512; i++) exp[i] = exp[i - 255];
+  const mul = (a, b) => (a && b ? exp[log[a] + log[b]] : 0);
+  let gen = [1];
+  for (let i = 0; i < 7; i++) { const g = new Array(gen.length + 1).fill(0); gen.forEach((c, j) => { g[j] ^= c; g[j + 1] ^= mul(c, exp[i]); }); gen = g; }
+  const reste = new Array(7).fill(0);
+  mots.forEach(d => { const f = d ^ reste[0]; reste.shift(); reste.push(0); for (let j = 0; j < 7; j++) reste[j] ^= mul(gen[j + 1], f); });
+  const tous = mots.concat(reste);
+  const m = [...Array(T)].map(() => new Array(T).fill(false)), fn = [...Array(T)].map(() => new Array(T).fill(false));
+  const pose = (cx, cy, v) => { m[cy][cx] = v; fn[cy][cx] = true; };
+  const repere = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const xx = cx + dx, yy = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (xx >= 0 && xx < T && yy >= 0 && yy < T) pose(xx, yy, d !== 2 && d !== 4); } };
+  repere(3, 3); repere(T - 4, 3); repere(3, T - 4);
+  for (let i = 0; i < T; i++) { if (!fn[6][i]) pose(i, 6, i % 2 === 0); if (!fn[i][6]) pose(6, i, i % 2 === 0); }
+  const fmt = 0x77C4, bit = i => ((fmt >> i) & 1) === 1;
+  for (let i = 0; i <= 5; i++) pose(8, i, bit(i));
+  pose(8, 7, bit(6)); pose(8, 8, bit(7)); pose(7, 8, bit(8));
+  for (let i = 9; i < 15; i++) pose(14 - i, 8, bit(i));
+  for (let i = 0; i < 8; i++) pose(T - 1 - i, 8, bit(i));
+  for (let i = 8; i < 15; i++) pose(8, T - 15 + i, bit(i));
+  pose(8, T - 8, true);
+  let i = 0;
+  for (let droite = T - 1; droite >= 1; droite -= 2) {
+    if (droite === 6) droite = 5;
+    for (let v = 0; v < T; v++) for (let j = 0; j < 2; j++) {
+      const cx = droite - j, monte = ((droite + 1) & 2) === 0, cy = monte ? T - 1 - v : v;
+      if (!fn[cy][cx] && i < tous.length * 8) { m[cy][cx] = ((tous[i >> 3] >> (7 - (i & 7))) & 1) === 1; i++; }
+    }
+  }
+  for (let cy = 0; cy < T; cy++) for (let cx = 0; cx < T; cx++) if (!fn[cy][cx] && (cx + cy) % 2 === 0) m[cy][cx] = !m[cy][cx];
+  return m;
+}
+function dessineQr(cv, texte) {
+  const m = qr(texte), n = m.length, e = 8; cv.width = cv.height = n * e;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#0b1530';
+  m.forEach((l, y) => l.forEach((v, x) => { if (v) c.fillRect(x * e, y * e, e, e); }));
+}
+
+/* ---------- billet */
+function billetHtml(b, opt = {}) {
+  const e = parId(b.etape);
+  return `<div class="billet-zone"><div class="billet${opt.arrive ? ' arrive' : ''}" id="billet">
+    <div class="face">
+      <div class="tricolore"></div>
+      <div class="haut">
+        <div class="tete"><img src="${IMG.logo}" alt="" width="30" height="30"><span class="etiq">${esc(e.niveau)}</span></div>
+        <h3 class="affiche">${esc(e.ville)}</h3>
+        <dl class="infos">
+          <div><dt class="etiq">Date</dt><dd>${quand(e)}</dd></div>
+          <div><dt class="etiq">Format</dt><dd>${esc(e.format)} · ${e.circuits.map(c => CIRCUITS[c].nom).join(' / ')}</dd></div>
+          <div style="grid-column:1/-1"><dt class="etiq">Lieu</dt><dd>${esc(e.lieu || e.ville)}</dd></div>
+        </dl>
+      </div>
+      <div class="coupe"></div>
+      <div class="bas">
+        <div><div class="etiq">${esc(b.equipe || 'Équipe')}</div><div class="chiffre numero">${esc(b.numero)}</div><div class="equipe">${b.joueurs.map(j => esc(j)).join('<br>')}</div></div>
+        <canvas class="qr" data-qr="${esc(b.numero)}" role="img" aria-label="Code QR du numéro d’inscription ${esc(b.numero)}"></canvas>
+      </div>
+    </div>
+    <div class="face dos">
+      <div class="tricolore"></div>
+      <h4 class="affiche">À la table de marque</h4>
+      <ul>
+        <li>Présentez ce billet et les licences de toute l’équipe.</li>
+        <li>Une annulation à moins de 7 jours de l’étape n’est pas remboursée.</li>
+        <li>Pour modifier votre équipe : ${esc(CONTACT.inscriptions)}</li>
+        <li>En vous inscrivant, vous acceptez d’être filmé pour la Web TV PPF.</li>
+      </ul>
+    </div>
+  </div></div>`;
+}
+function monteBillet(racine) {
+  $$('canvas.qr', racine).forEach(c => dessineQr(c, c.dataset.qr));
+  const z = $('.billet-zone', racine), b = $('#billet', racine); if (!z || calme) return;
+  const bouge = e => {
+    const r = z.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+    b.classList.add('bouge'); b.style.setProperty('--ry', ((u - .5) * 16).toFixed(1) + 'deg'); b.style.setProperty('--rx', ((.5 - v) * 12).toFixed(1) + 'deg');
+    b.style.setProperty('--gx', (u * 100).toFixed(0) + '%'); b.style.setProperty('--gy', (v * 100).toFixed(0) + '%');
+  };
+  const repos = () => { b.classList.remove('bouge'); b.style.setProperty('--ry', '0deg'); b.style.setProperty('--rx', '0deg'); };
+  z.addEventListener('pointermove', bouge); z.addEventListener('pointerleave', repos); z.addEventListener('pointerup', repos); z.addEventListener('pointercancel', repos);
+  b.addEventListener('animationend', () => b.classList.remove('arrive'));
+}
+
+/* ---------- vues */
+const VUES = {};
+let filtreClass = 'M';
+
+VUES.accueil = () => {
+  const une = ETAPES.find(e => e.etat === 'ouvert' && !e.exemple) || ETAPES.find(e => e.etat === 'ouvert');
+  const gf = parId('gf27'), jg = jMoins(gf.debut), ju = jMoins(une.debut), r = restantes(une);
+  const top = c => CLASSEMENTS[c].lignes.filter(l => l[0]).slice(0, 3).map(l => `<details class="rang p${l[0]}"><summary><span class="chiffre n">${l[0]}</span><span class="qui"><b>${esc(l[1])}</b><span>${esc(l[2])}</span></span><span class="pts"><b class="chiffre">${l[4]}</b><span>pts</span></span>${ic('suite', 's')}</summary><div class="detail"><span>${esc(l[5])}</span></div></details>`).join('');
+  const html = `
+  <section class="hero" id="hero" aria-label="Trois boules et un but sur le terrain, image à faire tourner">
+    <canvas width="640" height="800" tabindex="0" role="img" aria-label="Boules de pétanque en acier autour du but, sous les pins. Flèches gauche et droite pour tourner autour."></canvas>
+    <span class="geste${etat.geste ? ' vu' : ''}">${ic('tourne', 's')} Glissez pour tourner</span>
+    <div class="texte">
+      <span class="etat ouvert"><i></i>Inscriptions ouvertes${ju > 0 ? ` · J-${ju}` : ''}</span>
+      <h2 class="affiche">${esc(une.ville)}</h2>
+      <div class="ligne"><span>${quand(une)}</span><span class="doux">${esc(une.niveau)} · ${esc(une.format)}</span></div>
+      <div class="cta"><button class="btn" data-go="${inscrit(une) ? 'billet/' + inscrit(une).numero : 'inscription/' + une.id}">${inscrit(une) ? 'Voir mon billet' : 'S’inscrire'}</button>${r != null ? `<span class="petit doux">${r} places<br>restantes</span>` : ''}</div>
+    </div>
+  </section>
+
+  <section class="section" style="margin-top:22px">
+    <button class="finale" data-go="etape/gf27" style="background-image:url(${IMG.or})">
+      ${jg > 0 ? `<span class="compte"><b class="chiffre">J-${jg}</b></span>` : ''}
+      <span class="etiq">Sur qualification</span>
+      <h3 class="affiche">Grande Finale 2027</h3>
+      <span class="petit">${quand(gf)}<br><span class="doux">${esc(gf.lieu)}, ${esc(gf.ville)}</span></span>
+    </button>
+  </section>
+
+  <section class="section">
+    <header><h2 class="affiche">Classement 2026</h2><a href="#" data-go="classement" data-racine="1">Tout voir ${ic('suite', 's')}</a></header>
+    <div class="bloc"><div class="segments" role="group" aria-label="Circuit">${Object.keys(CIRCUITS).map(c => `<button data-act="topCircuit" data-arg="${c}" aria-pressed="${c === filtreClass}">${CIRCUITS[c].nom}</button>`).join('')}</div></div>
+    <div class="rangs" id="top3" style="margin-top:6px">${top(filtreClass)}</div>
+  </section>
+
+  <section class="section">
+    <header><h2 class="affiche">Web TV</h2><a href="#" data-go="webtv">Tous les replays ${ic('suite', 's')}</a></header>
+    <div class="defile">${VIDEOS.slice(0, 5).map(carteVideo).join('')}</div>
+  </section>
+
+  <section class="section">
+    <header><h2 class="affiche">Le circuit en chiffres</h2></header>
+    <div class="cles">
+      <div><b class="chiffre">16</b><span>étapes au PPF Tour</span></div>
+      <div><b class="chiffre">+35 000</b><span>joueurs et joueuses</span></div>
+      <div><b class="chiffre">+5</b><span>millions de vues</span></div>
+      <div><b class="chiffre">2013</b><span>première finale, à Draguignan</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <header><h2 class="affiche">Boutique officielle</h2><a href="#" data-go="boutique">Tout voir ${ic('suite', 's')}</a></header>
+    <div class="defile">${PRODUITS.slice(0, 5).map(carteProduit).join('')}</div>
+  </section>
+
+  <section class="section">
+    <header><h2 class="affiche">Actualités</h2><a href="#" data-go="actus">Toutes ${ic('suite', 's')}</a></header>
+    <div class="lignes">${ACTUS.slice(0, 3).map(carteActu).join('')}</div>
+  </section>
+
+  <section class="section bloc">
+    <div class="stries"></div>
+    <p class="petit doux" style="margin-top:12px">Partenaires du circuit : ${PARTENAIRES.join(' · ')}</p>
+  </section>`;
+  return { html, racine: true, onglet: 'accueil', pleine: true, apres: r0 => monteOrbite($('#hero', r0)) };
+};
+
+const carteVideo = (v) => `<a class="video" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener"><span class="vig" style="background-image:url(${IMG.yt[v.id] || ''})"><span class="lire">${ic('lire')}</span></span><span><b>${esc(v.titre)}</b><span>${esc(v.sous)}</span><span class="puce ${v.circuit}" style="margin-top:6px">${CIRCUITS[v.circuit].nom}</span></span></a>`;
+const carteProduit = p => `<button class="produit" data-act="produit" data-arg="${p.id}"><span class="photo" style="background-image:url(${IMG.prod[p.id] || ''})"></span><span><b>${esc(p.nom)}</b><span>${euros(p.prix)}</span></span></button>`;
+const carteActu = (a, i) => `<button class="actu" data-act="actu" data-arg="${ACTUS.indexOf(a)}"><span class="etiq">${cap(F({ day: 'numeric', month: 'long', year: 'numeric' }).format(jour(a.date)))}</span><h3>${esc(a.titre)}</h3><p>${esc(a.texte)}</p></button>`;
+
+/* étapes */
+const fEtapes = { saison: 2027, circuit: 'T', mode: 'liste' };
+VUES.etapes = () => {
+  const liste = ETAPES.filter(e => +e.debut.slice(0, 4) === fEtapes.saison && (fEtapes.circuit === 'T' || e.circuits.includes(fEtapes.circuit))).sort((a, b) => a.debut.localeCompare(b.debut) || a.ville.localeCompare(b.ville));
+  let corps, apres = null;
+  if (fEtapes.mode === 'carte') {
+    const c = carte3d(liste); corps = c.html; apres = r => monteCarte(r, c.parVille);
+  } else {
+    let mois = ''; corps = '';
+    liste.forEach(e => { const m = cap(MOIS.format(jour(e.debut))); if (m !== mois) { corps += `${mois ? '</div>' : ''}<div class="mois"><h3 class="affiche">${m}</h3><div class="stries"></div></div><div class="liste">`; mois = m; } corps += carteEtape(e); });
+    corps += liste.length ? '</div>' : '<p class="vide-liste">Aucune étape pour ce circuit.</p>';
+  }
+  const nb = liste.length;
+  const html = `<div class="entete">
+      <h2 class="affiche">Étapes ${fEtapes.saison}</h2>
+      <div class="outils"><div class="segments" role="group" aria-label="Saison">${[2027, 2026].map(s => `<button data-act="saison" data-arg="${s}" aria-pressed="${s === fEtapes.saison}">Saison ${s}</button>`).join('')}</div>
+      <button class="btn2" data-act="mode" aria-label="${fEtapes.mode === 'liste' ? 'Voir la carte' : 'Voir la liste'}">${ic(fEtapes.mode === 'liste' ? 'carte' : 'liste')}${fEtapes.mode === 'liste' ? 'Carte' : 'Liste'}</button></div>
+    </div>
+    <div class="filtres" role="group" aria-label="Circuit">${[['T', 'Tous'], ['M', 'Masculin'], ['F', 'Féminin'], ['V', 'Vétérans']].map(([k, n]) => `<button data-act="circuit" data-arg="${k}" aria-pressed="${k === fEtapes.circuit}">${n}</button>`).join('')}</div>
+    ${fEtapes.saison === 2027 ? `<p class="note">${ic('info', 's')}<span>Les Vans et la Grande Finale sont repris du site PPF. Les étapes marquées « Exemple » montrent les autres états d’une inscription ; leurs dates sont indicatives.</span></p>` : `<p class="petit doux bloc" style="margin-top:14px">${nb} rendez-vous disputés. Touchez une étape pour ses résultats.</p>`}
+    ${corps}`;
+  return { html, racine: true, onglet: 'etapes', apres };
+};
+
+VUES.etape = id => {
+  const e = parId(id); if (!e) return VUES.etapes();
+  const i = infoEtat(e), r = restantes(e), j = jMoins(e.debut), deja = inscrit(e);
+  const faits = [['Date', quand(e)], ['Lieu', `${e.lieu ? e.lieu : e.ville}${e.lieu && !e.lieu.includes(e.ville) ? ', ' + e.ville : ''} (${e.dep})`], ['Format', e.format], ['Circuit', e.circuits.map(c => CIRCUITS[c].nom).join(', ')]];
+  if (e.organisateur) faits.push(['Club organisateur', e.organisateur]);
+  if (e.etat === 'ouvert' && r != null) faits.push(['Places', e.places ? `${r} restantes sur ${e.places}` : `${r} restantes`]);
+  if (e.tarif && e.etat !== 'termine') faits.push(['Inscription', `${euros(e.tarif)} par équipe${e.exemple ? '' : ' (montant d’exemple)'}`]);
+  (e.faits || []).forEach(f => faits.push(f));
+  let action = '';
+  if (deja) action = `<button class="btn large" data-go="billet/${deja.numero}">Voir mon billet</button>`;
+  else if (e.etat === 'ouvert') action = `<div class="prix"><b class="chiffre">${euros(e.tarif)}</b><span class="petit doux">l’équipe</span></div><button class="btn" data-go="inscription/${e.id}">S’inscrire</button>`;
+  else if (e.etat === 'complet') action = `<button class="btn bleu large" data-act="attente" data-arg="${e.id}">${etat.attente.includes(e.id) ? 'Quitter la liste d’attente' : 'Rejoindre la liste d’attente'}</button>`;
+  else if (e.etat === 'bientot') action = `<button class="btn bleu large" data-act="alerte" data-arg="${e.id}">${etat.alertes.includes(e.id) ? 'Alerte activée' : 'Me prévenir à l’ouverture'}</button>`;
+  else if (e.etat === 'qualif') action = `<button class="btn clair large" data-go="classement" data-racine="1">Listes pré-qualificatives</button>`;
+  else if (e.resultats) action = `<a class="btn clair large" href="${e.resultats}" target="_blank" rel="noopener">Voir les résultats ${ic('externe', 's')}</a>`;
+  const jauge = e.places ? `<div class="jauge ${i.c}" role="img" aria-label="${e.places - r} places prises sur ${e.places}"><i style="width:${Math.round((e.places - r) / e.places * 100)}%"></i></div>` : '';
+  const html = `
+    <div class="couv" style="background-image:url(${IMG[e.image] || IMG.etape1})">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${puces(e)}</div>
+      <h2 class="affiche">${esc(e.ville)}</h2>
+    </div>
+    <div class="bloc" style="display:grid;gap:16px;margin-top:6px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="etat ${i.c}"><i></i>${i.t}</span>${j > 0 ? `<span class="compte"><b class="chiffre">J-${j}</b></span>` : ''}</div>
+      ${jauge}
+      <p class="prose"><strong style="color:var(--blanc)">${esc(e.niveau)}.</strong> ${esc(e.texte || (e.etat === 'termine' ? 'Étape disputée. Le tableau complet est publié sur le site des résultats PPF.' : ''))}</p>
+      <dl class="faits">${faits.map(([k, v]) => `<div><dt class="etiq">${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${e.etat !== 'termine' ? `<div class="rangee">
+        <button class="btn2" data-act="agenda" data-arg="${e.id}">${ic('agenda', 's')}Ajouter à l’agenda</button>
+        <a class="btn2" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((e.lieu || '') + ' ' + e.ville)}" target="_blank" rel="noopener">${ic('route', 's')}Itinéraire</a>
+        <button class="btn2" data-act="partage" data-arg="${e.id}">${ic('partage', 's')}Partager</button>
+      </div>` : ''}
+      ${e.etat === 'ouvert' || e.etat === 'complet' || e.etat === 'bientot' ? `<div><div class="stries"></div><h3 class="affiche" style="font-size:26px;margin:16px 0 8px">Avant de vous inscrire</h3><ul class="prose" style="display:grid;gap:8px;font-size:14px"><li>Licence obligatoire auprès d’une fédération membre de la FIPJP.</li><li>Annulation à moins de 7 jours : inscription non remboursée.</li><li>Les parties peuvent être filmées et diffusées sur la Web TV PPF.</li></ul><button class="lien" data-go="reglement">Lire le règlement ${ic('suite', 's')}</button></div>` : ''}
+    </div>`;
+  return { html, titre: e.titre, onglet: 'etapes', pleine: true, fixe: action };
+};
+
+/* inscription */
+function brouillon(e) {
+  if (!etat.brouillon || etat.brouillon.etape !== e.id) {
+    const n = joueursPar(e.format), p = etat.profil;
+    etat.brouillon = { etape: e.id, pas: 1, equipe: '', joueurs: [...Array(n)].map((_, k) => (k === 0 ? { nom: p.nom || '', prenom: p.prenom || '', licence: p.licence || '', club: p.club || '' } : { nom: '', prenom: '', licence: '', club: '' })), mail: p.mail || '', tel: p.tel || '', regle: false, paiement: 'carte' };
+  }
+  return etat.brouillon;
+}
+const champ = (id, label, val, attrs = '', aide = '') => `<div class="champ" data-champ="${id}"><label for="${id}">${label}</label><input id="${id}" name="${id}" value="${esc(val)}" ${attrs}>${aide ? `<span class="aide">${aide}</span>` : ''}</div>`;
+VUES.inscription = id => {
+  const e = parId(id); if (!e || e.etat !== 'ouvert' || inscrit(e)) return VUES.etape(id);
+  const b = brouillon(e), n = b.joueurs.length;
+  const pas = `<div class="pas" role="img" aria-label="Étape ${b.pas} sur 3">${[1, 2, 3].map(k => `<i class="${k <= b.pas ? 'fait' : ''}"></i>`).join('')}</div>`;
+  const tete = (t, s) => `<div class="bloc" style="margin:18px 0 16px"><span class="etiq">${esc(e.ville)} · ${quand(e, false)} · étape ${b.pas}/3</span><h2 class="affiche" style="font-size:44px;margin-top:6px">${t}</h2>${s ? `<p class="petit doux" style="margin-top:8px">${s}</p>` : ''}</div>`;
+  let corps, bouton;
+  if (b.pas === 1) {
+    corps = tete('Votre équipe', `${e.format} : ${n} joueur${n > 1 ? 's' : ''}. Le numéro figure sur chaque licence.`) + `<form class="form" id="f" novalidate>
+      ${champ('equipe', 'Nom de l’équipe (facultatif)', b.equipe, 'autocomplete="off" maxlength="40"')}
+      ${b.joueurs.map((j, k) => `<fieldset class="carte joueur" style="border:1px solid var(--trait);margin:0;min-width:0">
+        <header><b class="affiche">${k === 0 ? 'Capitaine' : 'Joueur ' + (k + 1)}</b>${k === 0 ? `<button type="button" class="lien" data-act="exemple">Remplir un exemple</button>` : ''}</header>
+        <div class="duo">${champ(`prenom${k}`, 'Prénom', j.prenom, 'autocomplete="off" required')}${champ(`nom${k}`, 'Nom', j.nom, 'autocomplete="off" required')}</div>
+        <div class="duo">${champ(`licence${k}`, 'N° de licence', j.licence, 'inputmode="numeric" autocomplete="off" required', '6 à 10 chiffres')}${champ(`club${k}`, 'Club', j.club, 'autocomplete="off" required')}</div>
+      </fieldset>`).join('')}
+    </form>`;
+    bouton = 'Continuer';
+  } else if (b.pas === 2) {
+    corps = tete('Vos coordonnées', 'Le billet et les informations de l’étape sont envoyés au capitaine.') + `<form class="form" id="f" novalidate>
+      ${champ('mail', 'E-mail du capitaine', b.mail, 'type="email" inputmode="email" autocomplete="email" required')}
+      ${champ('tel', 'Téléphone', b.tel, 'type="tel" inputmode="tel" autocomplete="tel" required', 'Pour vous joindre le jour de l’étape')}
+      <label class="coche" data-champ="regle"><input type="checkbox" id="regle" ${b.regle ? 'checked' : ''}><span>J’ai lu le règlement du PPF Tour : licence obligatoire, annulation non remboursée à moins de 7 jours, parties filmées pour la Web TV. <button type="button" class="lien" style="min-height:0;display:inline" data-act="regleFeuille">Lire</button></span></label>
+    </form>`;
+    bouton = 'Continuer';
+  } else {
+    corps = tete('Récapitulatif') + `<div class="form">
+      <dl class="carte recap">
+        <div><dt>Étape</dt><dd>${esc(e.ville)}<br><span class="doux" style="font-weight:400">${quand(e)}</span></dd></div>
+        <div><dt>Format</dt><dd>${esc(e.format)} · ${e.circuits.map(c => CIRCUITS[c].nom).join(' / ')}</dd></div>
+        ${b.equipe ? `<div><dt>Équipe</dt><dd>${esc(b.equipe)}</dd></div>` : ''}
+        ${b.joueurs.map((j, k) => `<div><dt>${k === 0 ? 'Capitaine' : 'Joueur ' + (k + 1)}</dt><dd>${esc(j.prenom)} ${esc(j.nom)}<br><span class="doux" style="font-weight:400">Licence ${esc(j.licence)} · ${esc(j.club)}</span></dd></div>`).join('')}
+        <div><dt>Contact</dt><dd>${esc(b.mail)}<br><span class="doux" style="font-weight:400">${esc(b.tel)}</span></dd></div>
+        <div class="total"><dt>À régler</dt><dd class="chiffre">${euros(e.tarif)}</dd></div>
+      </dl>
+      <div class="choix" role="radiogroup" aria-label="Moyen de paiement">
+        <label><input type="radio" name="paiement" value="carte" ${b.paiement === 'carte' ? 'checked' : ''}>Carte bancaire</label>
+        <label><input type="radio" name="paiement" value="mobile" ${b.paiement === 'mobile' ? 'checked' : ''}>Apple Pay ou Google Pay</label>
+      </div>
+      <p class="note" style="margin:0">${ic('info', 's')}<span>Paiement simulé dans ce prototype : aucune carte n’est demandée et rien n’est débité.</span></p>
+      <button class="lien" data-act="pas" data-arg="1" style="justify-self:start">Modifier l’équipe</button>
+    </div>`;
+    bouton = `Payer ${euros(e.tarif)} et valider`;
+  }
+  return { html: pas + corps, titre: 'Inscription', fermer: b.pas === 1, sansOnglets: true, fixe: `<button class="btn large" data-act="suivant" id="suivant">${bouton}</button>`, apres: r => { const f = $('#f', r); if (f) f.addEventListener('input', lisForm); } };
+};
+function lisForm() {
+  const b = etat.brouillon; if (!b) return;
+  const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : null; };
+  if (b.pas === 1) { b.equipe = v('equipe') ?? b.equipe; b.joueurs.forEach((j, k) => ['prenom', 'nom', 'licence', 'club'].forEach(c => { const x = v(c + k); if (x != null) j[c] = x; })); }
+  if (b.pas === 2) { b.mail = v('mail') ?? b.mail; b.tel = v('tel') ?? b.tel; const r = document.getElementById('regle'); if (r) b.regle = r.checked; }
+  sauve();
+}
+function erreur(id, msg) {
+  const c = document.querySelector(`[data-champ="${id}"]`); if (!c) return;
+  c.classList.add('faux'); const i = $('input', c);
+  if (i && i.type === 'checkbox') { const m = document.createElement('span'); m.className = 'erreur'; m.id = id + '-err'; m.textContent = msg; c.appendChild(m); i.setAttribute('aria-describedby', m.id); return; }
+  if (i) { i.setAttribute('aria-invalid', 'true'); let s = $('.erreur', c); if (!s) { s = document.createElement('span'); s.className = 'erreur'; s.id = id + '-err'; c.appendChild(s); i.setAttribute('aria-describedby', s.id); } s.textContent = msg; }
+}
+function valide(b) {
+  $$('.faux').forEach(c => { c.classList.remove('faux'); const s = $('.erreur', c); if (s) s.remove(); const i = $('input', c); if (i) i.removeAttribute('aria-invalid'); });
+  const faux = [];
+  if (b.pas === 1) b.joueurs.forEach((j, k) => {
+    if (!j.prenom) faux.push([`prenom${k}`, 'Indiquez le prénom']);
+    if (!j.nom) faux.push([`nom${k}`, 'Indiquez le nom']);
+    if (!/^\d{6,10}$/.test(j.licence.replace(/\s/g, ''))) faux.push([`licence${k}`, j.licence ? '6 à 10 chiffres, sans lettre' : 'Indiquez le numéro']);
+    else if (b.joueurs.findIndex(o => o.licence.replace(/\s/g, '') === j.licence.replace(/\s/g, '')) !== k) faux.push([`licence${k}`, 'Licence déjà saisie']);
+    if (!j.club) faux.push([`club${k}`, 'Indiquez le club']);
+  });
+  if (b.pas === 2) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.mail)) faux.push(['mail', b.mail ? 'Adresse incomplète, par exemple nom@domaine.fr' : 'Indiquez votre e-mail']);
+    if (b.tel.replace(/\D/g, '').length < 10) faux.push(['tel', b.tel ? 'Numéro incomplet : 10 chiffres' : 'Indiquez un téléphone']);
+    if (!b.regle) faux.push(['regle', 'Cochez cette case pour continuer']);
+  }
+  faux.forEach(([id, m]) => erreur(id, m));
+  if (faux.length) { const el = document.getElementById(faux[0][0]); if (el) { el.focus({ preventScroll: true }); vue.scrollTo({ top: vue.scrollTop + el.getBoundingClientRect().top - vue.getBoundingClientRect().top - vue.clientHeight * .4, behavior: calme ? 'auto' : 'smooth' }); } toast(faux[0][0] === 'regle' && faux.length === 1 ? 'Cochez la case du règlement pour continuer' : `${faux.length} champ${faux.length > 1 ? 's' : ''} à vérifier`, 'info'); }
+  return !faux.length;
+}
+function numero(e) {
+  const code = e.ville.normalize('NFD').replace(/[^A-Za-z -]/g, '').split(/[ -]+/).map(w => w[0]).join('').toUpperCase().padEnd(2, 'X').slice(0, 2);
+  const rang = 157 + (etat.prises[e.id] || 0) + etat.inscriptions.length;
+  return `PPF-${e.debut.slice(2, 4)}-${code}-${String(rang).padStart(4, '0')}`;
+}
+
+VUES.confirme = num => {
+  const b = etat.inscriptions.find(i => i.numero === num); if (!b) return VUES.billets();
+  const e = parId(b.etape);
+  const html = `<div class="succes" style="margin-top:8px"><span class="ok-rond">${ic('ok')}</span><h2 class="affiche">C’est inscrit</h2><p class="doux" style="max-width:30ch">Rendez-vous ${quand(e).toLowerCase()}. Votre billet reste disponible dans l’onglet Billets.</p></div>
+    <div style="margin-top:18px">${billetHtml(b, { arrive: true })}</div>
+    <div class="bloc rangee" style="margin-top:22px"><button class="btn2" data-act="agenda" data-arg="${e.id}">${ic('agenda', 's')}Ajouter à l’agenda</button><button class="btn2" data-act="partage" data-arg="${e.id}">${ic('partage', 's')}Prévenir l’équipe</button></div>`;
+  return { html, titre: 'Inscription validée', fermer: true, sansOnglets: true, fixe: `<button class="btn clair large" data-go="billets" data-racine="1">Voir mes billets</button>`, apres: monteBillet };
+};
+
+VUES.billets = () => {
+  const l = etat.inscriptions;
+  let html;
+  if (!l.length) {
+    const ex = { etape: 'lv27', numero: 'PPF-27-LV-0000', equipe: 'Votre équipe', joueurs: ['Capitaine', 'Joueur 2', 'Joueur 3'] };
+    html = `<div class="entete"><h2 class="affiche">Mes billets</h2><p class="doux">Aucune inscription pour l’instant. Voici à quoi ressemblera votre billet : penchez-le, puis retournez-le.</p></div>
+      ${billetHtml(ex)}
+      <div class="bloc rangee" style="margin-top:20px"><button class="btn2" data-act="retourne">${ic('tourne', 's')}Retourner le billet</button></div>
+      <div class="bloc" style="margin-top:22px"><button class="btn large" data-go="etapes" data-racine="1">Choisir une étape</button></div>`;
+  } else {
+    html = `<div class="entete"><h2 class="affiche">Mes billets</h2></div><div class="liste">${l.map(b => { const e = parId(b.etape); return `<button class="carte etape" data-go="billet/${b.numero}">${blocDate(e)}<div class="corps"><h4 class="affiche">${esc(e.ville)}</h4><div class="sous">${esc(b.numero)} · ${esc(b.joueurs.join(', '))}</div><div class="pied"><span class="etat ouvert"><i></i>Inscription validée</span></div></div></button>`; }).join('')}</div>
+      <div class="bloc" style="margin-top:22px"><button class="btn2" style="width:100%" data-go="etapes" data-racine="1">Ajouter une étape</button></div>`;
+  }
+  return { html, racine: true, onglet: 'billets', apres: monteBillet };
+};
+VUES.billet = num => {
+  const b = etat.inscriptions.find(i => i.numero === num); if (!b) return VUES.billets();
+  const e = parId(b.etape), j = jMoins(e.debut);
+  const html = `<div style="margin-top:10px">${billetHtml(b)}</div>
+    <div class="bloc rangee" style="margin-top:20px"><button class="btn2" data-act="retourne">${ic('tourne', 's')}Retourner</button><button class="btn2" data-act="agenda" data-arg="${e.id}">${ic('agenda', 's')}Agenda</button><button class="btn2" data-act="partage" data-arg="${e.id}">${ic('partage', 's')}Partager</button></div>
+    <div class="bloc" style="margin-top:22px;display:grid;gap:12px"><div class="stries"></div>
+      <button class="ligne-lien" data-go="etape/${e.id}"><span><b>Fiche de l’étape</b><span>${quand(e)}</span></span>${ic('suite', 's')}</button>
+      <button class="btn2 danger" data-act="annule" data-arg="${b.numero}">${ic('poubelle', 's')}Annuler l’inscription</button>
+      <p class="petit doux">${j > 7 ? 'Annulation possible sans frais jusqu’à 7 jours avant l’étape.' : 'À moins de 7 jours de l’étape, l’inscription n’est pas remboursée.'}</p></div>`;
+  return { html, titre: 'Mon billet', onglet: 'billets', apres: monteBillet };
+};
+
+/* classement */
+let rech = '';
+function lignesClass(c, q = '') {
+  const n = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const l = CLASSEMENTS[c].lignes.filter(x => !q || n(x[1] + ' ' + x[2] + ' ' + x[3]).includes(n(q)));
+  if (!l.length) return '<p class="vide-liste">Aucun joueur ne correspond dans les premières places. La liste complète est publiée sur le site PPF.</p>';
+  return l.map(x => `<details class="rang ${x[0] && x[0] <= 3 ? 'p' + x[0] : ''}"><summary><span class="chiffre n">${x[0] || '–'}</span><span class="qui"><b>${esc(x[1])}</b><span>${esc(x[2])} · ${esc(x[3])}</span></span><span class="pts"><b class="chiffre">${x[4]}</b><span>pts</span></span>${ic('suite', 's')}</summary><div class="detail">${x[7] ? `<span class="puce" style="justify-self:start">${esc(x[7])}</span>` : ''}<span>${esc(x[5])}</span>${x[6] ? `<span class="prime">Prime du classement : ${milliers(x[6])} €</span>` : ''}</div></details>`).join('');
+}
+VUES.classement = () => {
+  const C = CLASSEMENTS[filtreClass];
+  const html = `<div class="podium" style="background-image:url(${IMG.podium})"><span class="etiq" style="color:var(--or)">PPF Tour 2026 · classement final</span><h2 class="affiche">Classement</h2></div>
+    <div class="bloc" style="display:grid;gap:14px;margin-top:4px">
+      <div class="segments" role="group" aria-label="Circuit">${Object.keys(CIRCUITS).map(c => `<button data-act="classCircuit" data-arg="${c}" aria-pressed="${c === filtreClass}">${CIRCUITS[c].nom}</button>`).join('')}</div>
+      <label class="recherche"><span class="sr">Chercher un joueur ou un club</span>${ic('loupe')}<input type="search" id="rech" placeholder="Chercher un joueur, un club" value="${esc(rech)}" autocomplete="off"></label>
+    </div>
+    <div class="bareme" style="margin-top:14px" aria-label="Barème des points">${BAREME.map(([n, p]) => `<div><b class="chiffre">${p}</b>${n}</div>`).join('')}</div>
+    <p class="petit doux bloc" style="margin-top:12px" id="sousClass">${esc(C.titre)} pour la Grande Finale 2027${C.mini ? ` · ${C.mini} étapes au minimum` : ''}. Bonus de fidélité : ${esc(C.bonus)}.</p>
+    <div class="rangs" id="rangs" style="margin-top:6px">${lignesClass(filtreClass, rech)}</div>
+    <p class="petit doux bloc" style="margin-top:16px">Premières places relevées sur petanquefrancaise.com le 22 décembre 2026.</p>`;
+  return { html, racine: true, onglet: 'classement', pleine: true, apres: r => { $('#rech', r).addEventListener('input', ev => { rech = ev.target.value; $('#rangs').innerHTML = lignesClass(filtreClass, rech); }); } };
+};
+
+/* plus */
+VUES.plus = () => {
+  const m = (r, i, t, s, large) => `<button class="carte${large ? ' large' : ''}" data-go="${r}">${ic(i)}<span><b class="affiche">${t}</b><span>${s}</span></span>${large ? ic('suite', 's') : ''}</button>`;
+  const html = `<div class="entete"><h2 class="affiche">Plus</h2></div><div class="menu">
+    ${m('score', 'score', 'Marqueur de score', 'Comptez les mènes jusqu’à 13, sans papier ni crayon', true)}
+    ${m('resultats', 'coupe', 'Résultats', 'Les tableaux de chaque étape')}
+    ${m('webtv', 'tv', 'Web TV', 'Directs et replays')}
+    ${m('boutique', 'sac', 'Boutique', 'La collection officielle')}
+    ${m('actus', 'actu', 'Actualités', 'Les nouvelles du circuit')}
+    ${m('reglement', 'regle', 'Règlement', 'PPF Tour masculin 2026')}
+    ${m('clubs', 'club', 'Clubs', 'L’annuaire des organisateurs')}
+    ${m('apropos', 'info', 'À propos et contact', 'L’association, ses objectifs, comment la joindre', true)}
+    ${m('profil', 'profil', 'Mon profil', 'Pré-remplir mes inscriptions', true)}
+  </div>`;
+  return { html, racine: true, onglet: 'plus' };
+};
+
+let fRes = 'M';
+VUES.resultats = () => {
+  const l = ETAPES_2026.filter(e => e.circuits[0] === fRes).sort((a, b) => b.debut.localeCompare(a.debut));
+  const html = `<div class="bloc" style="display:grid;gap:14px;margin-top:8px">
+    <a class="carte" href="https://www.resultats-ppf.com/" target="_blank" rel="noopener" style="display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px;color:var(--blanc)"><span class="lire" style="width:40px;height:40px;border-radius:50%;background:var(--rouge);display:grid;place-items:center">${ic('direct')}</span><span><b class="affiche" style="font-size:24px;display:block">Résultats en direct</b><span class="petit doux">Tableaux et listes des inscrits pendant les étapes</span></span>${ic('externe', 's')}</a>
+    <div class="segments" role="group" aria-label="Circuit">${Object.keys(CIRCUITS).map(c => `<button data-act="resCircuit" data-arg="${c}" aria-pressed="${c === fRes}">${CIRCUITS[c].nom}</button>`).join('')}</div></div>
+    <div class="lignes" style="margin-top:8px">${l.map(e => e.resultats ? `<a class="ligne-lien" href="${e.resultats}" target="_blank" rel="noopener"><span><b>${esc(e.ville)}</b><span>${quand(e)} · ${esc(e.format)}</span></span>${ic('externe', 's')}</a>` : `<div class="ligne-lien"><span><b>${esc(e.ville)}</b><span>${quand(e)} · ${esc(e.note || e.format)}</span></span><span class="petit doux">Non publié</span></div>`).join('')}</div>`;
+  return { html, titre: 'Résultats 2026', onglet: 'plus' };
+};
+
+VUES.webtv = () => {
+  const html = `<div class="bloc" style="margin-top:8px"><a class="finale" href="${CHAINE}" target="_blank" rel="noopener" style="margin:0;width:100%;background-image:url(${IMG.macro});min-height:170px"><span class="etiq" style="color:var(--blanc)">Chaîne YouTube PPF Pétanque</span><h3 class="affiche">Suivre les directs</h3><span class="petit doux">Les carrés d’honneur des étapes, commentés.</span></a></div>
+    <div class="section"><header><h2 class="affiche">Derniers replays</h2></header><div class="videos">${VIDEOS.map(carteVideo).join('')}</div></div>`;
+  return { html, titre: 'Web TV', onglet: 'plus' };
+};
+
+VUES.boutique = () => {
+  const n = etat.panier.reduce((s, p) => s + p.q, 0);
+  const html = `<p class="doux bloc" style="margin:8px 0 16px">La collection 2026 et le livre de Dylan Rocher, aux prix de la boutique officielle.</p><div class="produits">${PRODUITS.map(carteProduit).join('')}</div>`;
+  return { html, titre: 'Boutique', onglet: 'plus', action: `<button class="rond" data-act="panier" aria-label="Panier${n ? ` (${n})` : ''}">${ic('sac')}${n ? `<span class="pastille">${n}</span>` : ''}</button>` };
+};
+VUES.actus = () => ({ html: `<div class="lignes" style="margin-top:4px">${ACTUS.map(carteActu).join('')}</div>`, titre: 'Actualités', onglet: 'plus' });
+VUES.reglement = () => ({ html: `<div class="bloc" style="margin-top:8px"><p class="doux">Règlement du PPF Tour masculin 2026, publié à titre provisoire. Les règlements féminin et vétérans sont sur le site PPF.</p><div class="accordeon" style="margin-top:10px">${REGLEMENT.map(([t, x], i) => `<details ${i === 1 ? 'open' : ''}><summary><span class="chiffre n">${i + 1}</span><span>${esc(t)}</span>${ic('suite', 's')}</summary><p>${esc(x)}</p></details>`).join('')}</div><a class="btn2" style="margin-top:16px;width:100%" href="https://www.petanquefrancaise.com/competitions-circuit-ppf/" target="_blank" rel="noopener">Texte complet sur le site PPF ${ic('externe', 's')}</a></div>`, titre: 'Règlement', onglet: 'plus' });
+VUES.clubs = () => ({ html: `<div class="bloc" style="margin-top:8px"><label class="recherche"><span class="sr">Chercher un club ou une ville</span>${ic('loupe')}<input type="search" id="rechClub" placeholder="Chercher un club, une ville" autocomplete="off"></label></div><div class="lignes" id="clubs" style="margin-top:6px">${listeClubs('')}</div>`, titre: 'Annuaire des clubs', onglet: 'plus', apres: r => { $('#rechClub', r).addEventListener('input', ev => { $('#clubs').innerHTML = listeClubs(ev.target.value); }); } });
+function listeClubs(q) {
+  const n = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const l = CLUBS.filter(c => n(c.join(' ')).includes(n(q)));
+  return l.length ? l.map(c => `<a class="ligne-lien" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c[0] + ' ' + c[2])}" target="_blank" rel="noopener"><span><b>${esc(c[0])}</b><span>${esc(c[1])} · ${esc(c[2])}</span></span>${ic('lieu', 's')}</a>`).join('') : '<p class="vide-liste">Aucun club ne correspond à cette recherche.</p>';
+}
+
+VUES.score = () => {
+  const s = etat.score, tot = c => s.menes.filter(m => m.c === c).reduce((a, m) => a + m.p, 0), tn = tot('nous'), te = tot('eux'), fini = tn >= 13 || te >= 13;
+  const camp = (c, t) => `<div class="camp ${c}${t >= 13 ? ' gagne' : ''}"><label class="sr" for="nom-${c}">Nom de l’équipe</label><input id="nom-${c}" value="${esc(s[c])}" maxlength="14" data-nom="${c}"><div class="chiffre score" id="score-${c}" aria-live="polite">${t}</div><div class="plus">${[1, 2, 3, 4, 5, 6].map(p => `<button data-act="mene" data-arg="${c}:${p}" ${fini ? 'disabled' : ''} aria-label="${p} point${p > 1 ? 's' : ''} pour ${esc(s[c])}">+${p}</button>`).join('')}</div></div>`;
+  let a = 0, b = 0;
+  const hist = s.menes.map((m, i) => { if (m.c === 'nous') a += m.p; else b += m.p; return `<li><span>Mène ${i + 1}</span><span>${esc(s[m.c])} marque ${m.p} point${m.p > 1 ? 's' : ''}</span><b>${a} – ${b}</b></li>`; }).reverse().join('');
+  const html = `<p class="doux bloc" style="margin:8px 0 14px">${fini ? `<strong style="color:var(--blanc)">${esc(tn >= 13 ? s.nous : s.eux)} gagne la partie ${Math.max(tn, te)} à ${Math.min(tn, te)}.</strong>` : 'À la fin de chaque mène, touchez les points marqués par l’équipe qui la gagne. Première équipe à 13.'}</p>
+    <div class="marqueur">${camp('nous', tn)}${camp('eux', te)}</div>
+    <div class="bloc rangee" style="margin-top:14px"><button class="btn2" data-act="defaire" ${s.menes.length ? '' : 'disabled style="opacity:.45"'}>${ic('annule', 's')}Annuler la dernière mène</button><button class="btn2" data-act="nouvelle">Nouvelle partie</button></div>
+    ${s.menes.length ? `<div class="section"><header><h2 class="affiche">Les mènes</h2></header><ol class="menes">${hist}</ol></div>` : ''}`;
+  return { html, titre: 'Marqueur de score', onglet: 'plus', apres: r => { $$('[data-nom]', r).forEach(i => i.addEventListener('change', () => { s[i.dataset.nom] = i.value.trim() || (i.dataset.nom === 'nous' ? 'Nous' : 'Eux'); sauve(); rendre({ y: vue.scrollTop, silence: true }); })); } };
+};
+
+VUES.apropos = () => ({ html: `<div class="bloc" style="display:grid;gap:18px;margin-top:8px">
+    <div style="display:flex;gap:14px;align-items:center"><img src="${IMG.logo}" alt="Logo PPF" width="64" height="64"><p><strong>Passion Pétanque Française</strong><br><span class="doux petit">Association loi 1901, née en 2012</span></p></div>
+    <p class="prose">PPF œuvre pour le développement et la reconnaissance du sport pétanque et de ses acteurs. Son projet phare, le circuit PPF Tour, a débuté les 13 et 14 décembre 2013 à Draguignan avec les 48 meilleurs joueurs, devant plus de 700 spectateurs et les caméras de Sport+.</p>
+    <div><div class="stries"></div><h3 class="affiche" style="font-size:26px;margin:16px 0 10px">Trois objectifs</h3><ul class="prose" style="display:grid;gap:8px"><li>Développer et promouvoir la pétanque en France et à l’international.</li><li>Favoriser et promouvoir le haut niveau.</li><li>Innover et donner au sport pétanque une image plus moderne et dynamique.</li></ul></div>
+    <div><div class="stries"></div><h3 class="affiche" style="font-size:26px;margin:16px 0 4px">Nous joindre</h3>
+      <div class="lignes" style="padding:0">
+        <a class="ligne-lien" href="tel:${CONTACT.tel.replace(/\s/g, '')}"><span><b>${CONTACT.tel}</b><span>Infoline</span></span>${ic('tel', 's')}</a>
+        <a class="ligne-lien" href="mailto:${CONTACT.mail}"><span><b>${CONTACT.mail}</b><span>Questions générales</span></span>${ic('mail', 's')}</a>
+        <a class="ligne-lien" href="mailto:${CONTACT.inscriptions}"><span><b>${CONTACT.inscriptions}</b><span>Modifier une inscription</span></span>${ic('mail', 's')}</a>
+        <div class="ligne-lien"><span><b>Adresse de correspondance</b><span>${CONTACT.adresse}</span></span>${ic('lieu', 's')}</div>
+        <a class="ligne-lien" href="${CONTACT.site}" target="_blank" rel="noopener"><span><b>petanquefrancaise.com</b><span>Le site de l’association</span></span>${ic('externe', 's')}</a>
+      </div></div>
+    <div><div class="stries"></div><h3 class="affiche" style="font-size:26px;margin:16px 0 10px">Bureau directeur</h3><p class="prose">Damien Fodera, président · Laëtitia Mirabel, secrétaire générale · Sophie Canovas, trésorière générale et coordinatrice des inscriptions en ligne.</p></div>
+    <p class="note" style="margin:0">${ic('info', 's')}<span>Cette application est un prototype de démonstration. Les inscriptions restent sur votre appareil et ne sont pas transmises à PPF.</span></p>
+  </div>`, titre: 'À propos', onglet: 'plus' });
+
+VUES.profil = () => {
+  const p = etat.profil;
+  const html = `<p class="doux bloc" style="margin:8px 0 16px">Ces informations pré-remplissent la ligne du capitaine à chaque inscription. Elles restent sur cet appareil.</p>
+    <form class="form" id="fp" novalidate>
+      <div class="duo">${champ('p-prenom', 'Prénom', p.prenom || '', 'autocomplete="given-name"')}${champ('p-nom', 'Nom', p.nom || '', 'autocomplete="family-name"')}</div>
+      <div class="duo">${champ('p-licence', 'N° de licence', p.licence || '', 'inputmode="numeric" autocomplete="off"')}${champ('p-club', 'Club', p.club || '', 'autocomplete="organization"')}</div>
+      ${champ('p-mail', 'E-mail', p.mail || '', 'type="email" autocomplete="email"')}
+      ${champ('p-tel', 'Téléphone', p.tel || '', 'type="tel" autocomplete="tel"')}
+    </form>
+    <div class="bloc" style="margin-top:22px;display:grid;gap:10px"><div class="stries"></div><button class="btn2 danger" data-act="efface">${ic('poubelle', 's')}Effacer mes données de démonstration</button></div>`;
+  return { html, titre: 'Mon profil', onglet: 'plus', fixe: `<button class="btn large" data-act="profil">Enregistrer</button>` };
+};
+
+/* ---------- actions */
+const ACT = {
+  retour, alertes() {
+    const l = [...etat.alertes.map(id => [id, 'Alerte à l’ouverture des inscriptions']), ...etat.attente.map(id => [id, 'Liste d’attente'])];
+    feuille(`<h3 class="affiche">Mes alertes</h3>${l.length ? `<div class="lignes" style="padding:0">${l.map(([id, t]) => { const e = parId(id); return `<button class="ligne-lien" data-go="etape/${id}" data-ferme="1"><span><b>${esc(e.ville)}</b><span>${t} · ${quand(e)}</span></span>${ic('suite', 's')}</button>`; }).join('')}</div>` : '<p class="doux">Aucune alerte. Sur une étape qui n’est pas encore ouverte, touchez « Me prévenir à l’ouverture ».</p>'}<button class="btn2" data-act="ferme">Fermer</button>`);
+  },
+  ferme: fermeFeuille,
+  topCircuit(c) { filtreClass = c; rendre({ y: vue.scrollTop, silence: true }); },
+  classCircuit(c) { filtreClass = c; rech = ''; rendre({ y: vue.scrollTop, silence: true }); },
+  resCircuit(c) { fRes = c; rendre({ silence: true }); },
+  saison(s) { fEtapes.saison = +s; rendre({ silence: true }); },
+  circuit(c) { fEtapes.circuit = c; rendre({ silence: true }); },
+  mode() { fEtapes.mode = fEtapes.mode === 'liste' ? 'carte' : 'liste'; rendre({ silence: true }); },
+  alerte(id) { const i = etat.alertes.indexOf(id); if (i < 0) { etat.alertes.push(id); toast('Vous serez prévenu à l’ouverture des inscriptions'); } else { etat.alertes.splice(i, 1); toast('Alerte retirée', 'info'); } sauve(); rendre({ y: vue.scrollTop, silence: true }); },
+  attente(id) { const i = etat.attente.indexOf(id); if (i < 0) { etat.attente.push(id); toast('Vous êtes sur la liste d’attente'); } else { etat.attente.splice(i, 1); toast('Vous avez quitté la liste d’attente', 'info'); } sauve(); rendre({ y: vue.scrollTop, silence: true }); },
+  agenda(id) {
+    const e = parId(id), d = s => s.replace(/-/g, ''), fin = new Date(jour(e.fin).getTime() + 864e5), f2 = `${fin.getFullYear()}${String(fin.getMonth() + 1).padStart(2, '0')}${String(fin.getDate()).padStart(2, '0')}`;
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PPF Tour//Prototype//FR', 'BEGIN:VEVENT', `UID:${e.id}@ppf-tour`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${d(e.debut)}`, `DTEND;VALUE=DATE:${f2}`, `SUMMARY:${e.titre}`, `LOCATION:${(e.lieu || e.ville).replace(/,/g, '\\,')}`, `DESCRIPTION:${e.niveau} - ${e.format}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `ppf-${e.id}.ics`; document.body.appendChild(a); a.click(); a.remove(); toast('Fichier d’agenda téléchargé'); } catch (er) { toast('Téléchargement impossible dans cet aperçu', 'info'); }
+  },
+  partage(id) {
+    const e = parId(id), t = `${e.titre}, ${quand(e).toLowerCase()} (${e.lieu || e.ville}). Inscriptions sur petanquefrancaise.com`;
+    if (navigator.share) navigator.share({ title: e.titre, text: t }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Texte copié, prêt à coller'), () => toast('Copie impossible dans cet aperçu', 'info'));
+    else toast('Partage indisponible dans cet aperçu', 'info');
+  },
+  exemple() {
+    const b = etat.brouillon; if (!b) return;
+    const ex = [['Camille', 'Roux', '02612345'], ['Sacha', 'Morel', '02612346'], ['Dominique', 'Faure', '02612347']];
+    b.equipe = b.equipe || 'Les Tricastins'; b.joueurs.forEach((j, k) => { [j.prenom, j.nom, j.licence] = ex[k]; j.club = 'Pétanque Tricastine (exemple)'; });
+    b.mail = b.mail || 'camille.roux@exemple.fr'; b.tel = b.tel || '06 12 34 56 78'; sauve(); rendre({ y: vue.scrollTop, silence: true }); toast('Exemple rempli, modifiable');
+  },
+  pas(n) { etat.brouillon.pas = +n; sauve(); rendre({ silence: true }); },
+  regleFeuille() { feuille(`<h3 class="affiche">Règlement, l’essentiel</h3><div class="prose" style="display:grid;gap:10px;font-size:14px"><p><strong style="color:var(--blanc)">Inscriptions.</strong> ${esc(REGLEMENT[1][1])}</p><p><strong style="color:var(--blanc)">Droit à l’image.</strong> ${esc(REGLEMENT[5][1])}</p></div><button class="btn2" data-act="ferme">Fermer</button>`); },
+  suivant() {
+    lisForm(); const b = etat.brouillon, e = parId(b.etape);
+    if (b.pas < 3) { if (!valide(b)) return; b.pas++; sauve(); return rendre({ silence: true }); }
+    const p = $('input[name="paiement"]:checked'); if (p) b.paiement = p.value;
+    const btn = $('#suivant'); btn.disabled = true; btn.textContent = 'Paiement en cours…';
+    const charge = document.createElement('div'); charge.className = 'charge'; charge.setAttribute('role', 'status');
+    charge.innerHTML = `<span class="tourne" style="background-image:url(${IMG.tour})"></span><b class="affiche">Paiement simulé</b><span class="petit doux">Aucune carte n’est débitée</span>`;
+    app.appendChild(charge);
+    setTimeout(() => {
+      charge.remove();
+      const num = numero(e);
+      etat.inscriptions.unshift({ numero: num, etape: e.id, equipe: b.equipe, joueurs: b.joueurs.map(j => `${j.prenom} ${j.nom}`), mail: b.mail, le: new Date().toISOString() });
+      etat.prises[e.id] = (etat.prises[e.id] || 0) + 1;
+      if (!etat.profil.nom) etat.profil = { ...b.joueurs[0], mail: b.mail, tel: b.tel };
+      etat.brouillon = null; sauve(); pile.length = 0; aller('confirme/' + num, { remplace: true });
+    }, calme ? 80 : 1700);
+  },
+  retourne() { const b = $('#billet'); if (b) b.classList.toggle('verso'); },
+  annule(num) {
+    feuille(`<h3 class="affiche">Annuler l’inscription ?</h3><p class="doux">Votre place sera rendue à une équipe de la liste d’attente. À moins de 7 jours de l’étape, l’inscription n’est pas remboursée.</p><div class="rangee"><button class="btn2" data-act="ferme">Garder ma place</button><button class="btn" data-act="annuleOui" data-arg="${esc(num)}">Annuler l’inscription</button></div>`);
+  },
+  annuleOui(num) { const i = etat.inscriptions.findIndex(x => x.numero === num); if (i >= 0) { const b = etat.inscriptions[i]; etat.prises[b.etape] = Math.max(0, (etat.prises[b.etape] || 1) - 1); etat.inscriptions.splice(i, 1); sauve(); } fermeFeuille(); pile.length = 0; aller('billets', { remplace: true }); toast('Inscription annulée', 'info'); },
+  produit(id) {
+    const p = PRODUITS.find(x => x.id === id);
+    feuille(`<div style="display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center"><span class="produit"><span class="photo" style="background-image:url(${IMG.prod[p.id] || ''})"></span></span><div><span class="etiq">${esc(p.cat)}</span><h3 class="affiche" style="font-size:30px;margin:4px 0 6px">${esc(p.nom)}</h3><b class="chiffre" style="font-size:28px">${euros(p.prix)}</b></div></div><p class="doux petit">${esc(p.texte)}</p>${p.tailles ? `<div><span class="etiq">Taille</span><div class="tailles" style="margin-top:8px" id="tailles">${['S', 'M', 'L', 'XL', 'XXL'].map((t, i) => `<button data-act="taille" data-arg="${t}" aria-pressed="${i === 1}">${t}</button>`).join('')}</div></div>` : ''}<button class="btn large" data-act="ajoute" data-arg="${p.id}">Ajouter au panier</button>`);
+  },
+  taille(t) { $$('#tailles button').forEach(b => b.setAttribute('aria-pressed', b.dataset.arg === t)); },
+  ajoute(id) { const t = $('#tailles [aria-pressed="true"]'), taille = t ? t.dataset.arg : ''; const l = etat.panier.find(x => x.id === id && x.t === taille); if (l) l.q++; else etat.panier.push({ id, t: taille, q: 1 }); sauve(); fermeFeuille(); if (courante === 'boutique') rendre({ y: vue.scrollTop, silence: true }); toast('Ajouté au panier'); },
+  panier() {
+    const l = etat.panier, tot = l.reduce((s, x) => s + PRODUITS.find(p => p.id === x.id).prix * x.q, 0);
+    feuille(`<h3 class="affiche">Panier</h3>${l.length ? `<dl class="carte recap">${l.map((x, i) => { const p = PRODUITS.find(q => q.id === x.id); return `<div><dt>${esc(p.nom)}${x.t ? ' · ' + x.t : ''} × ${x.q}</dt><dd>${euros(p.prix * x.q)} <button class="lien" style="min-height:0;margin-left:8px" data-act="retire" data-arg="${i}" aria-label="Retirer ${esc(p.nom)}">Retirer</button></dd></div>`; }).join('')}<div class="total"><dt>Total</dt><dd class="chiffre">${euros(tot)}</dd></div></dl><p class="petit doux">Dans ce prototype, la commande se termine sur la boutique du site PPF.</p><a class="btn large" href="https://www.petanquefrancaise.com/boutique/" target="_blank" rel="noopener">Commander sur la boutique PPF</a>` : '<p class="doux">Votre panier est vide.</p>'}<button class="btn2" data-act="ferme">Fermer</button>`);
+  },
+  retire(i) { etat.panier.splice(+i, 1); sauve(); if (courante === 'boutique') rendre({ y: vue.scrollTop, silence: true }); ACT.panier(); },
+  actu(i) { const a = ACTUS[+i]; feuille(`<span class="etiq">${cap(F({ day: 'numeric', month: 'long', year: 'numeric' }).format(jour(a.date)))}</span><h3 class="affiche" style="font-size:30px">${esc(a.titre)}</h3><p class="prose">${esc(a.texte)}</p><a class="btn2" href="${a.lien}" target="_blank" rel="noopener">Lire sur le site PPF ${ic('externe', 's')}</a><button class="btn2" data-act="ferme">Fermer</button>`); },
+  mene(arg) { const [c, p] = arg.split(':'), deja = etat.score.menes.filter(m => m.c === c).reduce((a, m) => a + m.p, 0); etat.score.menes.push({ c, p: Math.min(+p, 13 - deja) }); sauve(); rendre({ y: vue.scrollTop, silence: true }); const s = $('#score-' + c); if (s) s.classList.add('saut'); },
+  defaire() { etat.score.menes.pop(); sauve(); rendre({ y: vue.scrollTop, silence: true }); },
+  nouvelle() { etat.score.menes = []; sauve(); rendre({ silence: true }); toast('Nouvelle partie, 0 à 0'); },
+  profil() { const v = id => document.getElementById(id).value.trim(); etat.profil = { prenom: v('p-prenom'), nom: v('p-nom'), licence: v('p-licence'), club: v('p-club'), mail: v('p-mail'), tel: v('p-tel') }; sauve(); toast('Profil enregistré'); },
+  efface() { Object.assign(etat, { profil: {}, inscriptions: [], panier: [], alertes: [], attente: [], prises: {}, brouillon: null, score: { nous: 'Nous', eux: 'Eux', menes: [] } }); sauve(); rendre({ silence: true }); toast('Données de démonstration effacées'); },
+};
+
+document.addEventListener('click', ev => {
+  const go = ev.target.closest('[data-go]');
+  if (go) { ev.preventDefault(); if (go.dataset.ferme || $('#feuille').classList.contains('ouvert')) fermeFeuille(); return aller(go.dataset.go, { racine: !!go.dataset.racine }); }
+  const a = ev.target.closest('[data-act]');
+  if (a && !a.disabled) { ev.preventDefault(); const f = ACT[a.dataset.act]; if (f) f(a.dataset.arg); }
+});
+
+/* ---------- démarrage */
+const pl = $('#pitchLogo'); if (pl) pl.src = IMG.logo;
+const h = (location.hash || '').replace(/^#\//, '');
+courante = h && VUES[h.split('/')[0]] ? h : 'accueil';
+rendre({ silence: true });
+window.addEventListener('hashchange', () => { const r = (location.hash || '').replace(/^#\//, ''); if (r && r !== courante && VUES[r.split('/')[0]]) aller(r); });
+})();

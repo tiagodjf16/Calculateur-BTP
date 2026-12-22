@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1630">
+<title>Application PPF Tour</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gFrance" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f7fd6"/><stop offset="1" stop-color="#1c3f7e"/></linearGradient>
+  </defs>
+  <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-etapes" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-classement" viewBox="0 0 24 24"><path d="M4 20v-7h5v7M9.5 20V6h5v14M15 20v-9h5v9M3 20h18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></symbol>
+  <symbol id="i-retour" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-suite" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-fermer" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-cloche" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-lieu" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11zM12 12.200a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z"/></symbol>
+  <symbol id="i-equipe" viewBox="0 0 24 24"><path d="M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a5.500 5.500 0 0 1 11 0M16 11.200a2.800 2.800 0 1 0-1-5.400M17 14.600a5 5 0 0 1 4 4.900"/></symbol>
+  <symbol id="i-partage" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500 12 4l4 3.500M6 12v7a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-7"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 3v4M16 3v4M12 11v6M9 14h6"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M20 4 4 10.500l7 2.500 2.500 7z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.500M12 7.600v.200"/></symbol>
+  <symbol id="i-lire" viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></symbol>
+  <symbol id="i-sac" viewBox="0 0 24 24"><path d="M6 8h12l1 12.500H5zM9 8V7a3 3 0 0 1 6 0v1"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.500 16.500 21 21"/></symbol>
+  <symbol id="i-carte" viewBox="0 0 24 24"><path d="M9 5 3.500 7v12L9 17l6 2 5.500-2V5L15 7zM9 5v12M15 7v12"/></symbol>
+  <symbol id="i-liste" viewBox="0 0 24 24"><path d="M8 6.500h12M8 12h12M8 17.500h12M4 6.500h.200M4 12h.200M4 17.500h.200"/></symbol>
+  <symbol id="i-profil" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500a7.500 7.500 0 0 1 15 0"/></symbol>
+  <symbol id="i-coupe" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.500H5V7a3 3 0 0 0 3 3M16 5.500h3V7a3 3 0 0 1-3 3M12 13v4M8.500 20h7M10 17h4v3h-4z"/></symbol>
+  <symbol id="i-regle" viewBox="0 0 24 24"><path d="M5 4.500h10.500A2.500 2.500 0 0 1 18 7v12.500H7.500A2.500 2.500 0 0 1 5 17zM5 17a2.500 2.500 0 0 1 2.500-2.500H18M9 8.500h5"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M4 7h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8.500 3.500 12 7l3.500-3.500M8 21h8"/></symbol>
+  <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7zM7.500 9.500v5M16.500 9.500v5"/></symbol>
+  <symbol id="i-club" viewBox="0 0 24 24"><path d="M12 3.500 19 6v5.500c0 4.600-3 7.900-7 9-4-1.100-7-4.400-7-9V6z"/></symbol>
+  <symbol id="i-actu" viewBox="0 0 24 24"><path d="M5 5h11v14H6.500A1.500 1.500 0 0 1 5 17.500zM16 9h3v8.500a1.500 1.500 0 0 1-3 0M8 9h5M8 12.500h5M8 16h3"/></symbol>
+  <symbol id="i-tourne" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></symbol>
+  <symbol id="i-direct" viewBox="0 0 24 24"><path d="M12 13.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM8 16a5.500 5.500 0 0 1 0-8M16 8a5.500 5.500 0 0 1 0 8M5.200 18.800a9.500 9.500 0 0 1 0-13.600M18.800 5.200a9.500 9.500 0 0 1 0 13.600"/></symbol>
+  <symbol id="i-poubelle" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4.500h6V7M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-externe" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M11 7H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5"/></symbol>
+  <symbol id="i-annule" viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.500 7.500 12 13l8.500-5.500"/></symbol>
+  <symbol id="i-tel" viewBox="0 0 24 24"><path d="M6.500 4h3l1.500 4-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2 4 1.500v3a1.500 1.500 0 0 1-1.600 1.500A15.500 15.500 0 0 1 5 5.600 1.500 1.500 0 0 1 6.500 4z"/></symbol>
+  <symbol id="i-billet" viewBox="0 0 24 24"><path d="M4 7.500a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1V10a2 2 0 0 0 0 4v2.500a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V14a2 2 0 0 0 0-4zM14.500 6.500v11"/></symbol>
+</svg>
+
+<div class="scene">
+  <aside class="pitch">
+    <img class="logo" id="pitchLogo" alt="Logo Passion Pétanque Française" width="64" height="64">
+    <h1 class="affiche">Le PPF Tour <em>dans la poche</em></h1>
+    <p>Prototype d’application pour Passion Pétanque Française : s’inscrire à une étape en trois écrans, suivre les classements et retrouver tout ce que propose le site.</p>
+    <ul>
+      <li><b>Inscription</b> Équipe, licences, règlement, billet avec code à présenter à la table de marque.</li>
+      <li><b>Circuit</b> Calendrier des trois circuits, carte de France en relief, alertes d’ouverture.</li>
+      <li><b>Classements</b> Masculin, féminin, vétérans, avec le détail des points de chaque joueur.</li>
+      <li><b>Et aussi</b> Résultats, Web TV, boutique, actualités, règlement, clubs, marqueur de score.</li>
+    </ul>
+    <p class="note">Maquette de démonstration : rien n’est envoyé à PPF, aucun paiement n’est réalisé. Faites glisser l’image d’accueil pour tourner autour des boules.</p>
+  </aside>
+  <div class="tel">
+    <div class="app" id="app">
+      <header class="barre" id="barre"></header>
+      <main class="vue" id="vue" tabindex="-1"></main>
+      <div id="fixe"></div>
+      <nav class="onglets" id="onglets" aria-label="Navigation principale"></nav>
+      <div class="voile" id="voile"></div>
+      <section class="feuille" id="feuille" role="dialog" aria-modal="true" aria-label="Détail" tabindex="-1"></section>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__DATA__*/
+</script>
+<script>
+/*__ASSETS__*/
+</script>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
