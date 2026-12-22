@@ -3,28 +3,25 @@
 #
 # Préparation, dans ce dossier :
 #   python -m venv venv && venv/bin/pip install bpy pillow numpy
-#   ph/ : textures et ciel de polyhaven.com (licence CC0), en 4k
-#         gravelly_sand_{Diffuse,nor_gl,Rough,Displacement}.jpg et piazza_martin_lutero_4k.hdr
 #   venv/bin/python bake_maps.py        # stries et gravures des boules -> maps/
 #
 # Compter environ une minute par vue sur 4 cœurs.
 set -e
 cd "$(dirname "$0")"
-P=venv/bin/python
-J="LOOK=jour HROT=215"
+P=${PY:-venv/bin/python}
+Q="SPP=56 SEUIL=0.012"
 
-# Accueil : 48 vues autour des boules, en partant de 325°
-ANGLES=$(python3 -c "print(','.join(str((325 + i * 7.5) % 360) for i in range(48)))")
-env $J SHOT=hero RES=640x800 SPP=48 ANGLES=$ANGLES OUT=out/orbite/j $P scene.py
+# Classement, Grande Finale, Web TV, fiches d'étape
+env $Q SHOT=podium RES=1080x720 ANGLES=0 OUT=out/final/podium $P scene.py
+env $Q SHOT=or RES=1080x720 ANGLES=-18 OUT=out/final/or $P scene.py
+env $Q SHOT=macro RES=900x900 ANGLES=0 OUT=out/final/macro $P scene.py
+env $Q SHOT=trio RES=1080x720 ANGLES=20 OUT=out/final/etape1 $P scene.py
+env $Q SHOT=ligne RES=1080x720 ANGLES=-12 OUT=out/final/etape2 $P scene.py
 
-# Classement, Web TV, Grande Finale, fiches d'étape
-env $J SHOT=podium RES=900x600 SPP=64 ANGLES=0 OUT=out/final/podium $P scene.py
-env $J SHOT=macro RES=800x800 SPP=64 ANGLES=330 OUT=out/final/macro $P scene.py
-env $J SHOT=macro MFINI=or MMOTIF=a RES=900x600 SPP=64 ANGLES=30 OUT=out/final/or $P scene.py
-env $J SHOT=hero RES=900x600 SPP=56 ANGLES=145,250 CDIST=0.62 OUT=out/final/etape $P scene.py
+# Boule seule sur fond transparent : 24 vues pour la boule qui tourne pendant le paiement
+env SPP=40 SHOT=seule ALPHA=1 RES=264x264 ANGLES=$(python3 -c "print(','.join(str(i * 15) for i in range(24)))") OUT=out/final/tour $P scene.py
 
-# Boule seule sur fond transparent : bouton Billets, puis 24 vues pour la boule qui tourne
-env $J SHOT=seule NPEB=0 PN=300 ALPHA=1 TURN=1 FOC=226 TZ=0.037 RES=400x400 SPP=64 ANGLES=45 OUT=out/final/boule $P scene.py
-env $J SHOT=seule NPEB=0 PN=300 ALPHA=1 TURN=1 FOC=226 TZ=0.037 RES=264x264 SPP=48 ANGLES=$(python3 -c "print(','.join(str(i * 15) for i in range(24)))") OUT=out/final/tour $P scene.py
+# Accueil : la boule tourne sur elle-même, 40 vues à partir de 225°
+env SPP=40 SEUIL=0.015 SHOT=hero RES=720x900 ANGLES=$(python3 -c "print(','.join(str((225 + i * 9) % 360) for i in range(40)))") OUT=out/orbite/b $P scene.py
 
 # Puis : python ../images.py out <images du site> ../../assets/img && node ../build.mjs

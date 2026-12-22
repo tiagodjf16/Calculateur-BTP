@@ -11,13 +11,11 @@ const img = (...p) => (existsSync(join(racine, 'assets', 'img', ...p)) ? uri('im
 const dossier = (d) => Object.fromEntries(readdirSync(join(racine, 'assets', 'img', d)).filter(f => f.endsWith('.webp')).sort().map(f => [f.replace('.webp', ''), img(d, f)]));
 
 const IMG = { yt: dossier('yt'), prod: dossier('prod') };
-for (const n of ['logo', 'boule', 'tour', 'or', 'podium', 'macro', 'etape1', 'etape2']) IMG[n] = img(`${n}.webp`);
+for (const n of ['logo', 'tour', 'or', 'podium', 'macro', 'etape1', 'etape2']) IMG[n] = img(`${n}.webp`);
 const ORBITE = Object.values(dossier('orbite'));
 const FRANCE = JSON.parse(lis('assets', 'geo', 'france.json'));
 
-const css = lis('src', 'styles.css')
-  .replace('__FONT_NORMAL__', uri('font/woff2', 'assets', 'fonts', 'archivo-normal.woff2'))
-  .replace('__FONT_ITALIC__', uri('font/woff2', 'assets', 'fonts', 'archivo-italic.woff2'));
+const css = lis('src', 'styles.css').replace('__FONT_NORMAL__', uri('font/woff2', 'assets', 'fonts', 'archivo-normal.woff2'));
 const assets = `const IMG = ${JSON.stringify(IMG)};\nconst ORBITE = ${JSON.stringify(ORBITE)};\nconst FRANCE = ${JSON.stringify(FRANCE)};`;
 
 const html = lis('src', 'index.html')
@@ -27,4 +25,4 @@ const html = lis('src', 'index.html')
   .replace('/*__JS__*/', () => lis('src', 'app.js'));
 
 writeFileSync(join(racine, 'ppf-app.html'), html);
-console.log(`ppf-app.html : ${(html.length / 1048576).toFixed(2)} Mo, ${ORBITE.length} vues en orbite`);
+console.log(`ppf-app.html : ${(html.length / 1048576).toFixed(2)} Mo, ${ORBITE.length} vues de la boule`);

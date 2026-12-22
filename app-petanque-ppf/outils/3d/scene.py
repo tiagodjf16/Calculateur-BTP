@@ -1,27 +1,20 @@
-# Scène pétanque (Blender / Cycles) : boules en acier, but, terrain de gravier.
-# Usage : LOOK=jour|nuit SHOT=hero RES=800x1000 SPP=96 ANGLES=0,15 OUT=out/essai venv/bin/python scene.py
-import bpy, bmesh, os, math, random
+# Studio noir (Blender / Cycles) : boules carbone, but en buis, sol sombre satiné, boîtes à lumière.
+# Usage : SHOT=hero RES=640x800 SPP=64 ANGLES=0,15 OUT=out/essai venv/bin/python scene.py
+# L'appareil et les lumières ne bougent pas : ANGLES fait tourner le plateau qui porte les boules.
+import bpy, bmesh, os, math
 import numpy as np
 from mathutils import Vector, Euler
-from PIL import Image
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-PH = os.path.join(ROOT, 'ph')
+ICI = os.path.dirname(os.path.abspath(__file__))
 E = os.environ.get
-LOOK = E('LOOK', 'jour')
 SHOT = E('SHOT', 'hero')
-RW, RH = [int(v) for v in E('RES', '480x600').split('x')]
+RW, RH = [int(v) for v in E('RES', '400x500').split('x')]
 SPP = int(E('SPP', '48'))
 ANGLES = [float(a) for a in E('ANGLES', '0').split(',')]
-OUT = E('OUT', os.path.join(ROOT, 'out', 'essai'))
-SEED = int(E('SEED', '7'))
-random.seed(SEED); rng = np.random.default_rng(SEED)
-
-R = 0.037      # boule 74 mm
-RB = 0.015     # but 30 mm
-TEX = {'jour': 'gravelly_sand', 'nuit': 'stadium_limestone_gravel_floor'}[E('SOL', LOOK)] if E('SOL', LOOK) in ('jour', 'nuit') else E('SOL')
-TILE = float(E('TILE', '1.15'))     # largeur réelle couverte par la texture (m) : grain fin de terrain de boules
-RELIEF = float(E('RELIEF', '0.010'))
+OUT = E('OUT', os.path.join(ICI, 'out', 'essai'))
+ALPHA = bool(E('ALPHA'))
+R = 0.037      # boule de 74 mm
+RB = 0.015     # but de 30 mm
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -31,7 +24,7 @@ sc.render.engine = 'CYCLES'
 sc.cycles.device = 'CPU'
 sc.cycles.samples = SPP
 sc.cycles.use_adaptive_sampling = True
-sc.cycles.adaptive_threshold = 0.015
+sc.cycles.adaptive_threshold = float(E('SEUIL', '0.01'))
 sc.cycles.use_denoising = True
 try: sc.cycles.denoiser = 'OPENIMAGEDENOISE'
 except Exception as e: print('denoiser', e)
@@ -39,39 +32,23 @@ sc.cycles.max_bounces = 8
 sc.cycles.glossy_bounces = 6
 sc.cycles.caustics_reflective = False
 sc.cycles.caustics_refractive = False
-sc.render.threads_mode = 'FIXED'; sc.render.threads = 4
+sc.cycles.sample_clamp_indirect = 6.0
+sc.render.threads_mode = 'FIXED'; sc.render.threads = int(E('THREADS', '4'))
 sc.render.use_persistent_data = True
 sc.render.resolution_x = RW; sc.render.resolution_y = RH; sc.render.resolution_percentage = 100
 sc.render.image_settings.file_format = 'PNG'
-sc.render.image_settings.color_mode = 'RGBA' if E('ALPHA') else 'RGB'
-sc.render.film_transparent = bool(E('ALPHA'))
+sc.render.image_settings.color_mode = 'RGBA' if ALPHA else 'RGB'
+sc.render.film_transparent = ALPHA
 sc.view_settings.view_transform = 'AgX'
-try: sc.view_settings.look = E('LOOKCM', 'AgX - Medium High Contrast')
+try: sc.view_settings.look = E('LOOKCM', 'AgX - High Contrast')
 except Exception as e: print('look', e)
 sc.view_settings.exposure = float(E('EXPO', '0'))
-if E('WB'):
-    try:
-        sc.view_settings.use_white_balance = True
-        sc.view_settings.white_balance_temperature = float(E('WB'))
-        sc.view_settings.white_balance_tint = float(E('WBT', '10'))
-    except Exception as e: print('wb', e)
 
-# ---------- monde (HDRI)
 world = bpy.data.worlds.new('monde'); sc.world = world; world.use_nodes = True
-wn = world.node_tree.nodes; wl = world.node_tree.links; wn.clear()
-tc = wn.new('ShaderNodeTexCoord'); mp = wn.new('ShaderNodeMapping')
-env = wn.new('ShaderNodeTexEnvironment'); bg = wn.new('ShaderNodeBackground'); wo = wn.new('ShaderNodeOutputWorld')
-HDRI = {'jour': 'piazza_martin_lutero_4k.hdr', 'nuit': 'viale_giuseppe_garibaldi_4k.hdr'}[LOOK]
-env.image = bpy.data.images.load(os.path.join(PH, HDRI))
-mp.inputs['Rotation'].default_value = (0, 0, math.radians(float(E('HROT', {'jour': '200', 'nuit': '60'}[LOOK]))))
-bg.inputs['Strength'].default_value = float(E('HSTR', {'jour': '1.0', 'nuit': '2.4'}[LOOK]))
-wl.new(tc.outputs['Generated'], mp.inputs['Vector']); wl.new(mp.outputs['Vector'], env.inputs['Vector'])
-wl.new(env.outputs['Color'], bg.inputs['Color']); wl.new(bg.outputs['Background'], wo.inputs['Surface'])
+bgn = world.node_tree.nodes['Background']
+bgn.inputs['Color'].default_value = (0.5, 0.55, 0.65, 1); bgn.inputs['Strength'].default_value = float(E('AMB', '0.004'))
 
 # ---------- utilitaires
-def img(path, colorspace='sRGB'):
-    im = bpy.data.images.load(path); im.colorspace_settings.name = colorspace; return im
-
 def new_mat(name):
     m = bpy.data.materials.new(name); m.use_nodes = True
     n = m.node_tree.nodes; n.clear()
@@ -85,303 +62,212 @@ def math_node(n, l, op, *vals, clamp=False):
         else: l.new(v, nd.inputs[i])
     return nd.outputs[0]
 
-def mesh_obj(name, verts, faces, uvs=None, smooth=True):
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(verts, [], faces); me.update()
-    if uvs is not None:
-        uvl = me.uv_layers.new(name='UVMap')
-        loops = np.zeros(len(me.loops), dtype=np.int32); me.loops.foreach_get('vertex_index', loops)
-        uvl.data.foreach_set('uv', np.asarray(uvs, np.float32)[loops].ravel())
-    if smooth:
-        me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
-    ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob)
-    return ob
+def img(path, colorspace='Non-Color'):
+    im = bpy.data.images.load(path); im.colorspace_settings.name = colorspace; return im
 
-# ---------- sol
-disp_im = np.asarray(Image.open(os.path.join(PH, TEX + '_Displacement.jpg')).convert('L').resize((2048, 2048)), np.float32) / 255.0
-disp_mean = float(disp_im.mean())
-def ground_z(x, y):
-    u = (np.asarray(x) / TILE) % 1.0; v = (np.asarray(y) / TILE) % 1.0
-    fx = u * 2048 - 0.5; fy = (1 - v) * 2048 - 0.5
-    x0 = np.floor(fx).astype(int); y0 = np.floor(fy).astype(int)
-    tx = fx - x0; ty = fy - y0
-    def px(xx, yy): return disp_im[yy % 2048, xx % 2048]
-    h = (px(x0, y0) * (1 - tx) + px(x0 + 1, y0) * tx) * (1 - ty) + (px(x0, y0 + 1) * (1 - tx) + px(x0 + 1, y0 + 1) * tx) * ty
-    return (h - disp_mean) * RELIEF
-
-def grid(size, n, z_fn=None, center=(0, 0)):
-    xs = np.linspace(-size / 2, size / 2, n) + center[0]; ys = np.linspace(-size / 2, size / 2, n) + center[1]
-    X, Y = np.meshgrid(xs, ys)
-    Z = z_fn(X, Y) if z_fn else np.zeros_like(X)
-    verts = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
-    idx = np.arange(n * n).reshape(n, n)
-    faces = np.stack([idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel()], 1)
-    uvs = np.stack([X.ravel() / TILE, Y.ravel() / TILE], 1)
-    return verts.tolist(), faces.tolist(), uvs
-
-gm, n, l = new_mat('sol')
-uvn = n.new('ShaderNodeTexCoord')
-def itex(suffix, cs):
-    t = n.new('ShaderNodeTexImage'); t.image = img(os.path.join(PH, TEX + suffix), cs); l.new(uvn.outputs['UV'], t.inputs['Vector']); return t
-tD = itex('_Diffuse.jpg', 'sRGB'); tN = itex('_nor_gl.jpg', 'Non-Color'); tR = itex('_Rough.jpg', 'Non-Color')
-hsv = n.new('ShaderNodeHueSaturation')
-hsv.inputs['Saturation'].default_value = float(E('GSAT', {'jour': '0.80', 'nuit': '0.9'}[LOOK]))
-hsv.inputs['Value'].default_value = float(E('GVAL', {'jour': '1.15', 'nuit': '1.0'}[LOOK]))
-l.new(tD.outputs['Color'], hsv.inputs['Color'])
-# grandes variations pour casser la répétition
-nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.3; nz.inputs['Detail'].default_value = 3
-l.new(uvn.outputs['Object'], nz.inputs['Vector'])
-mixc = n.new('ShaderNodeMix'); mixc.data_type = 'RGBA'; mixc.blend_type = 'MULTIPLY'
-ramp = n.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (0.78, 0.76, 0.72, 1); ramp.color_ramp.elements[1].color = (1.08, 1.06, 1.02, 1)
-l.new(nz.outputs['Fac'], ramp.inputs['Fac'])
-mixc.inputs[0].default_value = 1.0
-l.new(hsv.outputs['Color'], mixc.inputs[6]); l.new(ramp.outputs['Color'], mixc.inputs[7])
-nm = n.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 1.2; l.new(tN.outputs['Color'], nm.inputs['Color'])
-pb = n.new('ShaderNodeBsdfPrincipled'); go = n.new('ShaderNodeOutputMaterial')
-l.new(mixc.outputs[2], pb.inputs['Base Color']); l.new(tR.outputs['Color'], pb.inputs['Roughness']); l.new(nm.outputs['Normal'], pb.inputs['Normal'])
-l.new(pb.outputs['BSDF'], go.inputs['Surface'])
-
-PATCH = float(E('PATCH', '1.9')); PN = int(E('PN', '1000'))
-v, f, uv = grid(PATCH, PN, ground_z); patch = mesh_obj('sol_proche', v, f, uv); patch.data.materials.append(gm)
-# grand sol : anneau autour du patch (simple plan, légèrement plus bas)
-v, f, uv = grid(120, 2); far = mesh_obj('sol_loin', v, f, uv, smooth=False); far.location.z = -RELIEF * 0.5; far.data.materials.append(gm)
-if SHOT == 'seule':
-    patch.visible_camera = False; far.visible_camera = False
-
-# ---------- disposition des boules
-if SHOT == 'hero':
-    # « le point » : une boule collée au but, une deuxième à 9 cm, une troisième en retrait
-    BUT = (0.0, 0.0)
-    BOULES = [  # x, y, motif, finition
-        (0.058, -0.012, 'a', 'acier'),
-        (-0.095, 0.035, 'b', 'acier'),
-        (0.030, 0.125, 'c', 'carbone'),
-    ]
-elif SHOT == 'podium':
-    BUT = (0.047, -0.105)
-    BOULES = [(0.0, 0.0, 'a', 'or'), (-0.092, 0.012, 'b', 'acier'), (0.092, 0.012, 'c', 'bronze')]
-elif SHOT == 'macro':
-    BUT = (0.0, 0.0)
-    BOULES = [(0.0535, 0.004, E('MMOTIF', 'd'), E('MFINI', 'acier')), (-0.16, 0.21, 'a', 'acier')]
-elif SHOT == 'seule':
-    BUT = None
-    BOULES = [(0.0, 0.0, E('MOTIF', 'a'), E('FINI', 'acier'))]
-else:
-    raise SystemExit('SHOT inconnu')
-
-# ---------- cailloux libres (vraie géométrie autour des boules)
-bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-bm.verts.ensure_lookup_table()
-iv = np.array([vv.co[:] for vv in bm.verts], np.float32); ifc = np.array([[vv.index for vv in ff.verts] for ff in bm.faces], np.int32); bm.free()
-NPEB = int(E('NPEB', '9000'))
-def rot_mats(k):
-    q = rng.normal(size=(k, 4)); q /= np.linalg.norm(q, axis=1, keepdims=True)
-    w, x, y, z = q.T
-    return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], 1),
-                     np.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], 1),
-                     np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], 1)], 1)
-if NPEB > 0 and SHOT != 'seule':
-    rad = 0.62 * np.sqrt(rng.random(NPEB)) ** 1.25; ang = rng.random(NPEB) * 2 * np.pi
-    px_, py_ = rad * np.cos(ang), rad * np.sin(ang)
-    pr = np.clip(rng.lognormal(mean=math.log(0.0017), sigma=0.42, size=NPEB), 0.0008, 0.0050)
-    keep = np.ones(NPEB, bool)
-    for bx, by, *_ in BOULES:
-        keep &= np.hypot(px_ - bx, py_ - by) > R * 0.80 + pr
-    if BUT: keep &= np.hypot(px_ - BUT[0], py_ - BUT[1]) > RB * 0.8 + pr
-    px_, py_, pr = px_[keep], py_[keep], pr[keep]; k = len(pr)
-    sc3 = np.stack([pr * rng.uniform(0.8, 1.4, k), pr * rng.uniform(0.7, 1.1, k), pr * rng.uniform(0.45, 0.8, k)], 1)
-    Rm = rot_mats(k)
-    # aplatir : rotation surtout autour de Z pour que les cailloux reposent à plat
-    tilt = rng.uniform(0, 1, k) < 0.75
-    az = rng.random(k) * 2 * np.pi
-    Rz = np.zeros((k, 3, 3)); Rz[:, 0, 0] = np.cos(az); Rz[:, 0, 1] = -np.sin(az); Rz[:, 1, 0] = np.sin(az); Rz[:, 1, 1] = np.cos(az); Rz[:, 2, 2] = 1
-    Rm[tilt] = Rz[tilt]
-    base = iv[None, :, :] * (1 + rng.normal(0, 0.16, (k, len(iv), 1)))   # bosses
-    pts = np.einsum('kij,kvj->kvi', Rm, base * sc3[:, None, :])
-    pz = ground_z(px_, py_) + sc3[:, 2] * 0.35
-    pts += np.stack([px_, py_, pz], 1)[:, None, :]
-    verts = pts.reshape(-1, 3)
-    faces = (ifc[None, :, :] + (np.arange(k) * len(iv))[:, None, None]).reshape(-1, 3)
-    peb = mesh_obj('cailloux', verts.tolist(), faces.tolist())
-    at = peb.data.attributes.new('rnd', 'FLOAT', 'POINT')
-    at.data.foreach_set('value', np.repeat(rng.random(k).astype(np.float32), len(iv)))
-    pm, n, l = new_mat('caillou')
-    a = n.new('ShaderNodeAttribute'); a.attribute_name = 'rnd'
-    cr = n.new('ShaderNodeValToRGB'); els = cr.color_ramp.elements
-    cols = {'jour': [(0.0, (0.36, 0.26, 0.17)), (0.35, (0.52, 0.40, 0.27)), (0.6, (0.62, 0.52, 0.40)), (0.82, (0.70, 0.66, 0.60)), (1.0, (0.30, 0.29, 0.28))],
-            'nuit': [(0.0, (0.50, 0.47, 0.42)), (0.35, (0.62, 0.59, 0.53)), (0.6, (0.72, 0.69, 0.64)), (0.82, (0.80, 0.78, 0.74)), (1.0, (0.36, 0.35, 0.34))]}[E('SOL', LOOK) if E('SOL', LOOK) in ('jour', 'nuit') else LOOK]
-    els[0].position, els[0].color = cols[0][0], (*cols[0][1], 1); els[1].position, els[1].color = cols[-1][0], (*cols[-1][1], 1)
-    for p, c in cols[1:-1]:
-        e = cr.color_ramp.elements.new(p); e.color = (*c, 1)
-    l.new(a.outputs['Fac'], cr.inputs['Fac'])
-    nt = n.new('ShaderNodeTexNoise'); nt.inputs['Scale'].default_value = 900; nt.inputs['Detail'].default_value = 4
-    mx = n.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 0.5
-    l.new(cr.outputs['Color'], mx.inputs[6]); l.new(nt.outputs['Color'], mx.inputs[7])
-    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.35; bp.inputs['Distance'].default_value = 0.0004; l.new(nt.outputs['Fac'], bp.inputs['Height'])
-    pp = n.new('ShaderNodeBsdfPrincipled'); pp.inputs['Roughness'].default_value = 0.82
-    l.new(mx.outputs[2], pp.inputs['Base Color']); l.new(bp.outputs['Normal'], pp.inputs['Normal'])
-    o = n.new('ShaderNodeOutputMaterial'); l.new(pp.outputs['BSDF'], o.inputs['Surface'])
-    peb.data.materials.append(pm)
-
-# ---------- matière des boules
-DUST = {'jour': (0.46, 0.36, 0.25), 'nuit': (0.55, 0.52, 0.46)}[E('SOL', LOOK) if E('SOL', LOOK) in ('jour', 'nuit') else LOOK]
-FINI = {  # couleur de base, rugosité
-    'acier':   ((0.74, 0.745, 0.75), 0.21),
-    'carbone': ((0.115, 0.115, 0.125), 0.30),
-    'or':      ((0.92, 0.70, 0.30), 0.16),
-    'bronze':  ((0.62, 0.36, 0.20), 0.24),
-}
-def boule_mat(motif, fini, dust_amount=1.0):
-    col, rough = FINI[fini]
-    m, n, l = new_mat(f'boule_{motif}_{fini}')
-    tcn = n.new('ShaderNodeTexCoord')
-    th = n.new('ShaderNodeTexImage'); th.image = img(os.path.join(ROOT, 'maps', motif + '_h.png'), 'Non-Color'); th.interpolation = 'Cubic'
-    tm = n.new('ShaderNodeTexImage'); tm.image = img(os.path.join(ROOT, 'maps', motif + '_m.png'), 'Non-Color'); tm.interpolation = 'Cubic'
-    l.new(tcn.outputs['UV'], th.inputs['Vector']); l.new(tcn.outputs['UV'], tm.inputs['Vector'])
-    # rugosité : traces de doigts + micro-rayures de tournage
-    n1 = n.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 85; n1.inputs['Detail'].default_value = 6; n1.inputs['Roughness'].default_value = 0.6
-    n2 = n.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 260; n2.inputs['Detail'].default_value = 3
-    mpn = n.new('ShaderNodeMapping'); mpn.inputs['Scale'].default_value = (1, 1, 26)
-    l.new(tcn.outputs['Object'], n1.inputs['Vector']); l.new(tcn.outputs['Object'], mpn.inputs['Vector']); l.new(mpn.outputs['Vector'], n2.inputs['Vector'])
-    r1 = math_node(n, l, 'MULTIPLY', n1.outputs['Fac'], 0.16)            # 0..0.16
-    r1n = n.new('ShaderNodeMath'); r1n.operation = 'ADD'; r1n.inputs[1].default_value = rough - 0.07; l.new(r1, r1n.inputs[0])
-    r2 = math_node(n, l, 'MULTIPLY', n2.outputs['Fac'], 0.07)
-    rsum = math_node(n, l, 'ADD', r1n.outputs[0], r2)
-    groove = tm.outputs['Color']
-    rfin = n.new('ShaderNodeMix'); rfin.data_type = 'FLOAT'; l.new(groove, rfin.inputs[0]); l.new(rsum, rfin.inputs[2]); rfin.inputs[3].default_value = 0.55
-    cfin = n.new('ShaderNodeMix'); cfin.data_type = 'RGBA'; l.new(groove, cfin.inputs[0])
-    cfin.inputs[6].default_value = (*col, 1); cfin.inputs[7].default_value = (col[0] * 0.30, col[1] * 0.29, col[2] * 0.27, 1)
-    b1 = n.new('ShaderNodeBump'); b1.inputs['Strength'].default_value = 1.0; b1.inputs['Distance'].default_value = 0.00045; l.new(th.outputs['Color'], b1.inputs['Height'])
-    b2 = n.new('ShaderNodeBump'); b2.inputs['Strength'].default_value = 0.05; b2.inputs['Distance'].default_value = 0.00008
-    l.new(n2.outputs['Fac'], b2.inputs['Height']); l.new(b1.outputs['Normal'], b2.inputs['Normal'])
-    metal = n.new('ShaderNodeBsdfPrincipled'); metal.inputs['Metallic'].default_value = 1.0
-    l.new(cfin.outputs[2], metal.inputs['Base Color']); l.new(rfin.outputs[0], metal.inputs['Roughness']); l.new(b2.outputs['Normal'], metal.inputs['Normal'])
-    # poussière : en bas de la boule et dans les stries
-    geo = n.new('ShaderNodeNewGeometry'); oi = n.new('ShaderNodeObjectInfo')
-    sp = n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Position'], sp.inputs[0]); so = n.new('ShaderNodeSeparateXYZ'); l.new(oi.outputs['Location'], so.inputs[0])
-    zrel = math_node(n, l, 'SUBTRACT', sp.outputs['Z'], so.outputs['Z'])
-    mr = n.new('ShaderNodeMapRange'); mr.interpolation_type = 'SMOOTHSTEP'
-    mr.inputs['From Min'].default_value = -R; mr.inputs['From Max'].default_value = R * 0.55; mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.0
-    l.new(zrel, mr.inputs['Value'])
-    n3 = n.new('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 140; n3.inputs['Detail'].default_value = 8; n3.inputs['Roughness'].default_value = 0.72
-    l.new(tcn.outputs['Object'], n3.inputs['Vector'])
-    n3r = n.new('ShaderNodeMapRange'); n3r.inputs['From Min'].default_value = 0.42; n3r.inputs['From Max'].default_value = 0.70; l.new(n3.outputs['Fac'], n3r.inputs['Value'])
-    low = math_node(n, l, 'POWER', mr.outputs[0], 1.6)
-    d1 = math_node(n, l, 'MULTIPLY', low, n3r.outputs[0])
-    d1 = math_node(n, l, 'MULTIPLY', d1, 0.85 * dust_amount)
-    d2 = math_node(n, l, 'MULTIPLY', groove, math_node(n, l, 'MULTIPLY_ADD', low, 0.55, 0.12))  # stries empoussiérées
-    dust = math_node(n, l, 'MAXIMUM', d1, d2, clamp=True)
-    # voile très léger partout
-    veil = math_node(n, l, 'MULTIPLY', n3r.outputs[0], 0.05 * dust_amount)
-    dust = math_node(n, l, 'MAXIMUM', dust, veil, clamp=True)
-    df = n.new('ShaderNodeBsdfPrincipled'); df.inputs['Base Color'].default_value = (*DUST, 1); df.inputs['Roughness'].default_value = 0.95
-    l.new(b1.outputs['Normal'], df.inputs['Normal'])
-    ms = n.new('ShaderNodeMixShader'); l.new(dust, ms.inputs[0]); l.new(metal.outputs['BSDF'], ms.inputs[1]); l.new(df.outputs['BSDF'], ms.inputs[2])
-    o = n.new('ShaderNodeOutputMaterial'); l.new(ms.outputs[0], o.inputs['Surface'])
-    return m
-
-def uv_sphere(name, radius, seg=192, rings=96):
+def uv_sphere(name, radius, seg=256, rings=128):
     me = bpy.data.meshes.new(name); b = bmesh.new(); b.loops.layers.uv.new('UVMap')
     bmesh.ops.create_uvsphere(b, u_segments=seg, v_segments=rings, radius=radius, calc_uvs=True)
     b.to_mesh(me); b.free()
     me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), dtype=bool))
     ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob); return ob
 
-SINK = 0.0035
-objs = []
-ROTS = {'a': (0.55, 0.35, 0.6), 'b': (1.15, 0.25, 2.2), 'c': (0.7, -0.5, 1.0), 'd': (1.45, 0.1, -1.9)}
-for i, (bx, by, motif, fini) in enumerate(BOULES):
-    ob = uv_sphere(f'boule{i}', R)
-    gz = 0.0 if SHOT == 'seule' else float(ground_z(bx, by))
-    ob.location = (bx, by, gz + R - SINK)
-    rx, ry, rz = ROTS[motif]
-    ob.rotation_euler = Euler((rx + float(E('RX', '0')), ry, rz + math.radians(float(E('SPIN', '0')))), 'XYZ')
-    ob.data.materials.append(boule_mat(motif, fini, 0.0 if SHOT == 'seule' else 1.0))
-    objs.append(ob)
+# ---------- sol : pierre sombre satinée, reflets flous
+sm, n, l = new_mat('sol')
+tc = n.new('ShaderNodeTexCoord')
+g1 = n.new('ShaderNodeTexNoise'); g1.inputs['Scale'].default_value = 6; g1.inputs['Detail'].default_value = 5; g1.inputs['Roughness'].default_value = 0.6
+g2 = n.new('ShaderNodeTexNoise'); g2.inputs['Scale'].default_value = 2600; g2.inputs['Detail'].default_value = 3
+l.new(tc.outputs['Object'], g1.inputs['Vector']); l.new(tc.outputs['Object'], g2.inputs['Vector'])
+rg = n.new('ShaderNodeMapRange'); rg.inputs['From Min'].default_value = 0.3; rg.inputs['From Max'].default_value = 0.7
+rg.inputs['To Min'].default_value = float(E('SOLR', '0.30')); rg.inputs['To Max'].default_value = float(E('SOLR', '0.30')) + 0.16
+l.new(g1.outputs['Fac'], rg.inputs['Value'])
+bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = float(E('SOLB', '0.12')); bp.inputs['Distance'].default_value = 0.0002; l.new(g2.outputs['Fac'], bp.inputs['Height'])
+sp = n.new('ShaderNodeBsdfPrincipled'); v = float(E('SOLV', '0.007')); sp.inputs['Base Color'].default_value = (v, v, v * 1.06, 1)
+l.new(rg.outputs[0], sp.inputs['Roughness']); l.new(bp.outputs['Normal'], sp.inputs['Normal'])
+sp.inputs['Specular IOR Level'].default_value = float(E('SOLS', '0.18'))
+so = n.new('ShaderNodeOutputMaterial'); l.new(sp.outputs['BSDF'], so.inputs['Surface'])
+me = bpy.data.meshes.new('sol'); me.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)])
+sol = bpy.data.objects.new('sol', me); sc.collection.objects.link(sol); me.materials.append(sm)
+if ALPHA: sol.visible_camera = False
 
-# ---------- but (cochonnet) : bois peint, éclats et poussière
-if BUT:
-    but = uv_sphere('but', RB, 96, 48)
-    but.location = (BUT[0], BUT[1], float(ground_z(*BUT)) + RB - 0.0015)
-    but.rotation_euler = (0.4, 0.9, 0.2)
+# ---------- matière des boules
+FINI = {  # couleur du métal, rugosité, anisotropie (traces de tournage)
+    'carbone': ((0.165, 0.17, 0.182), 0.24, 0.50),
+    'inox':    ((0.70, 0.71, 0.72), 0.23, 0.50),
+    'or':      ((1.0, 0.64, 0.20), 0.20, 0.40),
+    'bronze':  ((0.66, 0.33, 0.15), 0.25, 0.45),
+}
+def boule_mat(motif, fini):
+    col, rough, aniso = FINI[fini]
+    rough = float(E('BR', rough)); aniso = float(E('BA', aniso))
+    m, n, l = new_mat(f'boule_{motif}_{fini}')
+    tcn = n.new('ShaderNodeTexCoord')
+    th = n.new('ShaderNodeTexImage'); th.image = img(os.path.join(ICI, 'maps', motif + '_h.png')); th.interpolation = 'Cubic'
+    tm = n.new('ShaderNodeTexImage'); tm.image = img(os.path.join(ICI, 'maps', motif + '_m.png')); tm.interpolation = 'Cubic'
+    l.new(tcn.outputs['UV'], th.inputs['Vector']); l.new(tcn.outputs['UV'], tm.inputs['Vector'])
+    creux = tm.outputs['Color']
+    # traces de doigts (grandes taches douces) et lignes de tournage (bandes fines autour de l'axe)
+    n1 = n.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 70; n1.inputs['Detail'].default_value = 5; n1.inputs['Roughness'].default_value = 0.55
+    n2 = n.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 300; n2.inputs['Detail'].default_value = 2
+    mpn = n.new('ShaderNodeMapping'); mpn.inputs['Scale'].default_value = (0.4, 0.4, 40)
+    l.new(tcn.outputs['Object'], n1.inputs['Vector']); l.new(tcn.outputs['Object'], mpn.inputs['Vector']); l.new(mpn.outputs['Vector'], n2.inputs['Vector'])
+    r1 = math_node(n, l, 'MULTIPLY_ADD', n1.outputs['Fac'], 0.12, rough - 0.06)
+    r2 = math_node(n, l, 'MULTIPLY_ADD', n2.outputs['Fac'], 0.05, r1)
+    rfin = n.new('ShaderNodeMix'); rfin.data_type = 'FLOAT'; l.new(creux, rfin.inputs[0]); l.new(r2, rfin.inputs[2]); rfin.inputs[3].default_value = 0.62
+    # teinte : très légère patine, creux plus sombres
+    n4 = n.new('ShaderNodeTexNoise'); n4.inputs['Scale'].default_value = 22; n4.inputs['Detail'].default_value = 3; l.new(tcn.outputs['Object'], n4.inputs['Vector'])
+    pat = n.new('ShaderNodeMix'); pat.data_type = 'RGBA'; l.new(n4.outputs['Fac'], pat.inputs[0])
+    pat.inputs[6].default_value = (col[0] * 0.92, col[1] * 0.93, col[2] * 0.97, 1); pat.inputs[7].default_value = (col[0] * 1.08, col[1] * 1.05, col[2] * 1.0, 1)
+    cfin = n.new('ShaderNodeMix'); cfin.data_type = 'RGBA'; l.new(creux, cfin.inputs[0]); l.new(pat.outputs[2], cfin.inputs[6])
+    cfin.inputs[7].default_value = (col[0] * 0.35, col[1] * 0.35, col[2] * 0.35, 1)
+    b1 = n.new('ShaderNodeBump'); b1.inputs['Strength'].default_value = 1.0; b1.inputs['Distance'].default_value = float(E('PROF', '0.00032')); l.new(th.outputs['Color'], b1.inputs['Height'])
+    b2 = n.new('ShaderNodeBump'); b2.inputs['Strength'].default_value = float(E('TOUR', '0.07')); b2.inputs['Distance'].default_value = 0.00005
+    l.new(n2.outputs['Fac'], b2.inputs['Height']); l.new(b1.outputs['Normal'], b2.inputs['Normal'])
+    tg = n.new('ShaderNodeTangent'); tg.direction_type = 'RADIAL'; tg.axis = 'Z'
+    metal = n.new('ShaderNodeBsdfPrincipled'); metal.inputs['Metallic'].default_value = 1.0
+    metal.inputs['Anisotropic'].default_value = aniso; l.new(tg.outputs['Tangent'], metal.inputs['Tangent'])
+    l.new(cfin.outputs[2], metal.inputs['Base Color']); l.new(rfin.outputs[0], metal.inputs['Roughness']); l.new(b2.outputs['Normal'], metal.inputs['Normal'])
+    o = n.new('ShaderNodeOutputMaterial'); l.new(metal.outputs['BSDF'], o.inputs['Surface'])
+    return m
+
+def but_mat():
+    """Buis verni : veines fines, vernis satiné."""
     m, n, l = new_mat('but')
     tcn = n.new('ShaderNodeTexCoord')
-    nA = n.new('ShaderNodeTexNoise'); nA.inputs['Scale'].default_value = 190; nA.inputs['Detail'].default_value = 9; nA.inputs['Roughness'].default_value = 0.75
-    l.new(tcn.outputs['Object'], nA.inputs['Vector'])
-    chip = n.new('ShaderNodeMapRange'); chip.inputs['From Min'].default_value = 0.64; chip.inputs['From Max'].default_value = 0.69; l.new(nA.outputs['Fac'], chip.inputs['Value'])
-    wv = n.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 60; wv.inputs['Distortion'].default_value = 4; l.new(tcn.outputs['Object'], wv.inputs['Vector'])
-    wood = n.new('ShaderNodeMix'); wood.data_type = 'RGBA'; l.new(wv.outputs['Fac'], wood.inputs[0])
-    wood.inputs[6].default_value = (0.55, 0.36, 0.17, 1); wood.inputs[7].default_value = (0.72, 0.52, 0.28, 1)
-    BUTC = {'rouge': (0.56, 0.02, 0.018), 'jaune': (0.86, 0.60, 0.03), 'bois': None}[E('BUTC', 'rouge')]
-    colm = n.new('ShaderNodeMix'); colm.data_type = 'RGBA'; l.new(chip.outputs[0], colm.inputs[0])
-    if BUTC: colm.inputs[6].default_value = (*BUTC, 1)
-    else: l.new(wood.outputs[2], colm.inputs[6])
-    l.new(wood.outputs[2], colm.inputs[7])
-    rgh = n.new('ShaderNodeMix'); rgh.data_type = 'FLOAT'; l.new(chip.outputs[0], rgh.inputs[0]); rgh.inputs[2].default_value = 0.34; rgh.inputs[3].default_value = 0.8
-    bpn = n.new('ShaderNodeBump'); bpn.inputs['Strength'].default_value = 0.5; bpn.inputs['Distance'].default_value = 0.00025; bpn.invert = True; l.new(chip.outputs[0], bpn.inputs['Height'])
-    pr_ = n.new('ShaderNodeBsdfPrincipled')
-    l.new(colm.outputs[2], pr_.inputs['Base Color']); l.new(rgh.outputs[0], pr_.inputs['Roughness']); l.new(bpn.outputs['Normal'], pr_.inputs['Normal'])
-    try: pr_.inputs['Coat Weight'].default_value = 0.25; pr_.inputs['Coat Roughness'].default_value = 0.2
+    mp = n.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, 0.25); l.new(tcn.outputs['Object'], mp.inputs['Vector'])
+    wv = n.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 420; wv.inputs['Distortion'].default_value = 9; wv.inputs['Detail'].default_value = 3; wv.inputs['Detail Scale'].default_value = 1.4
+    l.new(mp.outputs['Vector'], wv.inputs['Vector'])
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; nz.inputs['Detail'].default_value = 4; l.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    c = n.new('ShaderNodeMix'); c.data_type = 'RGBA'; l.new(wv.outputs['Fac'], c.inputs[0])
+    c.inputs[6].default_value = (0.74, 0.45, 0.14, 1); c.inputs[7].default_value = (0.60, 0.33, 0.09, 1)
+    c2 = n.new('ShaderNodeMix'); c2.data_type = 'RGBA'; c2.blend_type = 'MULTIPLY'; c2.inputs[0].default_value = 0.25
+    l.new(c.outputs[2], c2.inputs[6]); l.new(nz.outputs['Color'], c2.inputs[7])
+    bp = n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.08; bp.inputs['Distance'].default_value = 0.0002; l.new(wv.outputs['Fac'], bp.inputs['Height'])
+    p = n.new('ShaderNodeBsdfPrincipled'); p.inputs['Roughness'].default_value = 0.42
+    l.new(c2.outputs[2], p.inputs['Base Color']); l.new(bp.outputs['Normal'], p.inputs['Normal'])
+    try: p.inputs['Coat Weight'].default_value = 0.7; p.inputs['Coat Roughness'].default_value = 0.16
     except Exception as e: print('coat', e)
-    geo = n.new('ShaderNodeNewGeometry'); oi = n.new('ShaderNodeObjectInfo')
-    sp = n.new('ShaderNodeSeparateXYZ'); l.new(geo.outputs['Position'], sp.inputs[0]); so = n.new('ShaderNodeSeparateXYZ'); l.new(oi.outputs['Location'], so.inputs[0])
-    zrel = math_node(n, l, 'SUBTRACT', sp.outputs['Z'], so.outputs['Z'])
-    mr = n.new('ShaderNodeMapRange'); mr.interpolation_type = 'SMOOTHSTEP'
-    mr.inputs['From Min'].default_value = -RB; mr.inputs['From Max'].default_value = RB * 0.5; mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.0
-    l.new(zrel, mr.inputs['Value'])
-    nB = n.new('ShaderNodeTexNoise'); nB.inputs['Scale'].default_value = 300; nB.inputs['Detail'].default_value = 6; l.new(tcn.outputs['Object'], nB.inputs['Vector'])
-    nBr = n.new('ShaderNodeMapRange'); nBr.inputs['From Min'].default_value = 0.40; nBr.inputs['From Max'].default_value = 0.66; l.new(nB.outputs['Fac'], nBr.inputs['Value'])
-    dust = math_node(n, l, 'MULTIPLY', math_node(n, l, 'POWER', mr.outputs[0], 1.4), nBr.outputs[0])
-    dust = math_node(n, l, 'MULTIPLY', dust, 0.8, clamp=True)
-    df = n.new('ShaderNodeBsdfPrincipled'); df.inputs['Base Color'].default_value = (*DUST, 1); df.inputs['Roughness'].default_value = 0.95
-    ms = n.new('ShaderNodeMixShader'); l.new(dust, ms.inputs[0]); l.new(pr_.outputs['BSDF'], ms.inputs[1]); l.new(df.outputs['BSDF'], ms.inputs[2])
-    o = n.new('ShaderNodeOutputMaterial'); l.new(ms.outputs[0], o.inputs['Surface'])
-    but.data.materials.append(m)
+    o = n.new('ShaderNodeOutputMaterial'); l.new(p.outputs['BSDF'], o.inputs['Surface'])
+    return m
 
-# ---------- lumières d'appoint
-def area(name, loc, target, size, power, color, spread=None):
-    ld = bpy.data.lights.new(name, 'AREA'); ld.shape = 'DISK'; ld.size = size; ld.energy = power; ld.color = color
-    ob = bpy.data.objects.new(name, ld); sc.collection.objects.link(ob); ob.location = loc
-    ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return ob
-if LOOK == 'nuit' and not E('NOLIGHT'):
-    K = float(E('LK', '1'))
-    area('projo', (-1.6, -1.1, 2.3), (0, 0, 0), 0.5, 900 * K, (1.0, 0.80, 0.56))      # réverbère chaud, de 3/4 arrière
-    area('bleu', (2.2, 1.6, 0.9), (0, 0, 0.03), 1.4, 150 * K, (0.30, 0.48, 1.0))       # contre bleu
-    area('rouge', (1.1, -2.4, 0.5), (0, 0, 0.03), 0.9, 60 * K, (1.0, 0.10, 0.08))      # liseré rouge
-if LOOK == 'jour' and E('SUN'):
-    sd = bpy.data.lights.new('soleil', 'SUN'); sd.energy = float(E('SUN')); sd.angle = math.radians(1.2); sd.color = (1.0, 0.86, 0.68)
-    so_ = bpy.data.objects.new('soleil', sd); sc.collection.objects.link(so_)
-    az = math.radians(float(E('SUNAZ', '120'))); el = math.radians(float(E('SUNEL', '16')))
-    d = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
-    so_.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+def socle_mat():
+    m, n, l = new_mat('socle')
+    p = n.new('ShaderNodeBsdfPrincipled'); p.inputs['Base Color'].default_value = (0.016, 0.016, 0.018, 1); p.inputs['Roughness'].default_value = 0.22
+    try: p.inputs['Coat Weight'].default_value = 0.5; p.inputs['Coat Roughness'].default_value = 0.08
+    except Exception as e: print('coat', e)
+    o = n.new('ShaderNodeOutputMaterial'); l.new(p.outputs['BSDF'], o.inputs['Surface'])
+    return m
 
-# ---------- caméra
+# ---------- plateau tournant
+plateau = bpy.data.objects.new('plateau', None); sc.collection.objects.link(plateau)
+sujets = bpy.data.collections.new('sujets')
+def pose(ob): ob.parent = plateau; sujets.objects.link(ob)
+
+ROTS = {'a': (0.62, 0.30, 0.6), 'b': (1.15, 0.25, 2.2), 'c': (0.7, -0.5, 1.0), 'd': (0.0, 0.0, 0.0)}
+def boule(x, y, motif, fini, z=0.0, rot=None, seg=256):
+    ob = uv_sphere('boule', R, seg, seg // 2)
+    ob.location = (x, y, z + R)
+    ob.rotation_euler = Euler(rot or ROTS[motif], 'XYZ')
+    ob.data.materials.append(boule_mat(motif, fini)); pose(ob); return ob
+
+def but(x, y, z=0.0, fixe=False):
+    ob = uv_sphere('but', RB, 128, 64); ob.location = (x, y, z + RB); ob.rotation_euler = (0.5, 0.9, 0.3)
+    ob.data.materials.append(but_mat())
+    if fixe: sujets.objects.link(ob)      # reste en place quand la boule tourne
+    else: pose(ob)
+    return ob
+
+def socle(x, y, h, r=0.052):
+    me = bpy.data.meshes.new('socle'); b = bmesh.new()
+    bmesh.ops.create_cone(b, cap_ends=True, segments=128, radius1=r, radius2=r, depth=h)
+    b.to_mesh(me); b.free()
+    ob = bpy.data.objects.new('socle', me); sc.collection.objects.link(ob); ob.location = (x, y, h / 2)
+    bv = ob.modifiers.new('biseau', 'BEVEL'); bv.width = 0.0016; bv.segments = 4; bv.limit_method = 'ANGLE'
+    for p in me.polygons: p.use_smooth = True
+    try: me.use_auto_smooth = True
+    except Exception: pass
+    ws = ob.modifiers.new('lisse', 'WEIGHTED_NORMAL'); ws.keep_sharp = True
+    me.materials.append(socle_mat()); pose(ob); return ob
+
+FI = E('FINI', 'carbone'); MO = E('MOTIF', 'a')
+if SHOT in ('hero', 'or'):
+    rz = math.radians(float(E('RZ', '0')))
+    boule(0, 0, MO, 'or' if SHOT == 'or' else FI, rot=(ROTS[MO][0], ROTS[MO][1], ROTS[MO][2] + rz))
+    a = math.radians(float(E('BUTA', '-52')))
+    but((R + RB + 0.0004) * math.cos(a), (R + RB + 0.0004) * math.sin(a), fixe=True)
+elif SHOT == 'trio':
+    boule(0.058, -0.012, 'a', FI); boule(-0.095, 0.035, 'b', FI); boule(0.030, 0.125, 'd', FI, rot=(0.3, 0.2, -1.2))
+    but(0.0, 0.0)
+elif SHOT == 'ligne':
+    boule(0.0, 0.0, 'c', FI); boule(0.070, 0.105, 'a', FI); boule(0.140, 0.215, 'b', FI)
+    but(-0.060, -0.030)
+elif SHOT == 'podium':
+    socle(0, 0, 0.058); socle(-0.108, 0.01, 0.036); socle(0.108, 0.01, 0.018)
+    boule(0, 0, 'a', 'or', z=0.058); boule(-0.108, 0.01, 'b', 'inox', z=0.036); boule(0.108, 0.01, 'c', 'bronze', z=0.018)
+elif SHOT == 'macro':
+    boule(0, 0, 'd', FI, rot=(0.0, 0.0, math.radians(float(E('RZ', '-97')))), seg=512)
+    but(0.047, 0.030)
+elif SHOT == 'seule':
+    boule(0, 0, MO, FI)
+else:
+    raise SystemExit('SHOT inconnu')
+
+# ---------- boîtes à lumière : plans émissifs au dégradé doux, vus dans les reflets seulement
+def boite(name, loc, cible, larg, haut, force, couleur=(1, 1, 1), dur=0.55, sans_sol=False):
+    me = bpy.data.meshes.new(name); me.from_pydata([(-larg / 2, -haut / 2, 0), (larg / 2, -haut / 2, 0), (larg / 2, haut / 2, 0), (-larg / 2, haut / 2, 0)], [], [(0, 1, 2, 3)])
+    uvl = me.uv_layers.new(name='UVMap'); uvl.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1])
+    ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob); ob.location = loc
+    ob.rotation_euler = (Vector(cible) - Vector(loc)).to_track_quat('Z', 'Y').to_euler()
+    m, n, l = new_mat(name)
+    tcn = n.new('ShaderNodeTexCoord'); sx = n.new('ShaderNodeSeparateXYZ'); l.new(tcn.outputs['UV'], sx.inputs[0])
+    def bord(u):   # 0 au bord, 1 au centre
+        a = math_node(n, l, 'MULTIPLY_ADD', u, 2, -1); a = math_node(n, l, 'ABSOLUTE', a)
+        a = math_node(n, l, 'SUBTRACT', 1, a); return math_node(n, l, 'POWER', a, dur, clamp=True)
+    f = math_node(n, l, 'MULTIPLY', bord(sx.outputs['X']), bord(sx.outputs['Y']))
+    geo = n.new('ShaderNodeNewGeometry'); f = math_node(n, l, 'MULTIPLY', f, math_node(n, l, 'SUBTRACT', 1, geo.outputs['Backfacing']))
+    em = n.new('ShaderNodeEmission'); em.inputs['Color'].default_value = (*couleur, 1)
+    l.new(math_node(n, l, 'MULTIPLY', f, force), em.inputs['Strength'])
+    o = n.new('ShaderNodeOutputMaterial'); l.new(em.outputs['Emission'], o.inputs['Surface'])
+    me.materials.append(m); ob.visible_camera = False
+    if sans_sol and not E('TOUT'): ob.light_linking.receiver_collection = sujets
+    return ob
+
+K = float(E('LK', '1'))
+BLEU = (0.16, 0.40, 1.0)
+if SHOT == 'podium': C = (0, 0, 0.07)
+else: C = (0, 0, R)
+boite('haut', (-0.10, 0.10, 0.60), C, 0.62, 0.46, 26 * K * float(E('LH', '1')), (1.0, 0.98, 0.96), 0.7)
+boite('bande_g', (-0.50, -0.22, 0.30), C, 0.16, 0.90, 40 * K * float(E('LG', '1')), (1.0, 0.99, 0.97), 0.5, sans_sol=True)
+boite('bande_d', (0.50, 0.42, 0.22), C, 0.10, 0.70, 70 * K * float(E('LB', '1')), BLEU, 0.5, sans_sol=True)
+boite('contre', (-0.30, 0.74, 0.26), C, 0.22, 0.50, 30 * K * float(E('LC', '1')), (1.0, 0.97, 0.93), 0.5, sans_sol=True)
+boite('face', (0.30, -1.0, 0.16), C, 0.9, 0.4, 0.5 * K * float(E('LF', '1')), (0.9, 0.94, 1.0))
+
+# ---------- appareil
 cd = bpy.data.cameras.new('cam'); cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
-CAMS = {  # distance, hauteur, focale, cible (x,y,z), mise au point (x,y,z), ouverture
-    'hero':   (0.80, 0.105, 78, (-0.002, 0.037, -0.010), (0.02, 0.0, 0.03), 7.1),
-    'podium': (0.80, 0.085, 85, (0.0, 0.0, 0.040), (0.0, 0.0, 0.037), 8.0),
-    'macro':  (0.40, 0.050, 90, (0.02, 0.0, 0.024), (0.02, 0.0, 0.02), 5.6),
-    'seule':  (0.47, 0.20, 100, (0.0, 0.0, R * 0.80), (0, 0, R), 16),
+CAMS = {  # distance, élévation (°), azimut (°), focale, cible, mise au point, ouverture
+    'hero':   (0.56, 13, 0, 135, (0.004, 0.0, 0.024), (0.0, -0.030, 0.040), 9.0),
+    'or':     (0.56, 11, 0, 120, (0.012, 0.0, 0.034), (0.0, -0.030, 0.040), 8.0),
+    'trio':   (0.72, 8, 0, 85, (-0.012, 0.030, 0.032), (0.03, -0.02, 0.035), 6.3),
+    'ligne':  (0.52, 7, 0, 85, (0.040, 0.050, 0.032), (0.0, -0.03, 0.037), 8.0),
+    'podium': (0.86, 6, 0, 85, (0.0, 0.0, 0.064), (0.0, -0.03, 0.09), 8.0),
+    'macro':  (0.30, 3, 0, 105, (0.008, 0.0, 0.037), (0.0, -0.036, 0.038), 9.0),
+    'seule':  (0.47, 20, 0, 226, (0.0, 0.0, R), (0.0, 0.0, R), 22),
 }
-DIST, CH, FOC, TGT, FPT, FST = CAMS[SHOT]
-DIST = float(E('CDIST', DIST)); CH = float(E('CH', CH)); FOC = float(E('FOC', FOC)); FST = float(E('FSTOP', FST))
-if E('TZ'): TGT = (TGT[0], TGT[1], float(E('TZ')))
-cd.lens = FOC; cd.sensor_width = 36; cd.sensor_fit = 'AUTO'; cd.clip_start = 0.01; cd.clip_end = 500
+DIST, EL, AZ, FOC, TGT, FPT, FST = CAMS[SHOT]
+DIST = float(E('CDIST', DIST)); EL = float(E('CEL', EL)); AZ = float(E('CAZ', AZ)); FOC = float(E('FOC', FOC)); FST = float(E('FSTOP', FST))
+TGT = (float(E('TX', TGT[0])), float(E('TY', TGT[1])), float(E('TZ', TGT[2])))
+cd.lens = FOC; cd.sensor_width = 36; cd.sensor_fit = 'AUTO'; cd.clip_start = 0.01; cd.clip_end = 200
 cd.dof.use_dof = SHOT != 'seule'; cd.dof.aperture_fstop = FST
 try: cd.dof.aperture_blades = 9
 except Exception: pass
 fo = bpy.data.objects.new('focus', None); sc.collection.objects.link(fo); fo.location = FPT; cd.dof.focus_object = fo
+el = math.radians(EL); t = math.radians(AZ - 90)      # azimut 0 = appareil au sud (-Y), regarde vers +Y
+cam.location = (TGT[0] + DIST * math.cos(el) * math.cos(t), TGT[1] + DIST * math.cos(el) * math.sin(t), TGT[2] + DIST * math.sin(el))
+cam.rotation_euler = (Vector(TGT) - cam.location).to_track_quat('-Z', 'Y').to_euler()
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
-TURN = bool(E('TURN'))
-rz0 = objs[0].rotation_euler.z
 for a in ANGLES:
-    if TURN:
-        objs[0].rotation_euler.z = rz0 + math.radians(a); a_cam = float(E('CAMA', '0'))
-    else: a_cam = a
-    t = math.radians(a_cam - 90)   # 0° = caméra au sud (-Y), regarde vers +Y
-    cam.location = (TGT[0] + DIST * math.cos(t), TGT[1] + DIST * math.sin(t), CH)
-    cam.rotation_euler = (Vector(TGT) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    plateau.rotation_euler = (0, 0, math.radians(a))
     sc.render.filepath = f'{OUT}_{int(round(a)):03d}.png'
     if os.path.exists(sc.render.filepath) and not E('FORCE'): continue
     bpy.ops.render.render(write_still=True)
