@@ -7,6 +7,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const calme = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cadre = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const euros = n => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
 const milliers = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -37,6 +38,7 @@ function quand(e, long = true) {
   return `Du ${numJour(a)} ${MOIS.format(a)} au ${numJour(b)} ${MOIS.format(b)}${long ? ' ' + an : ''}`;
 }
 const court = s => { const d = jour(s); return `${numJour(d)} ${MOIS.format(d)}`; };
+const lendemain = s => { const d = new Date(jour(s).getTime() + 864e5); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 const jMoins = s => Math.ceil((jour(s) - new Date(new Date().toDateString())) / 864e5);
 
 /* ---------- étapes */
@@ -81,7 +83,6 @@ function aller(route, opt = {}) {
   if (courante && !opt.remplace && !opt.retour) pile.push({ route: courante, y: vue.scrollTop });
   if (opt.racine) pile.length = 0;
   courante = route;
-  try { history.replaceState(null, '', '#/' + route); } catch (e) { /* aperçu */ }
   rendre(opt);
 }
 function retour() {
@@ -89,14 +90,16 @@ function retour() {
   if (courante.startsWith('inscription/') && b && b.pas > 1) { lisForm(); b.pas--; sauve(); return rendre({ retour: true, silence: true }); }
   const p = pile.pop();
   if (!p) return aller('accueil', { racine: true, retour: true });
-  courante = p.route; try { history.replaceState(null, '', '#/' + p.route); } catch (e) { /* aperçu */ }
+  courante = p.route;
   rendre({ retour: true, y: p.y });
 }
-let nettoie = null;
+let nettoie = null, ongletCourant = '';
 function rendre(opt = {}) {
   if (nettoie) { nettoie(); nettoie = null; }
   const [nom, ...args] = courante.split('/');
   const v = (VUES[nom] || VUES.accueil)(...args) || {};
+  ongletCourant = v.onglet || 'accueil';
+  try { if (location.hash !== '#' + ongletCourant) history.replaceState(null, '', '#' + ongletCourant); } catch (e) { /* aperçu */ }
   app.classList.toggle('sans-onglets', !!v.sansOnglets);
   vue.className = 'vue' + (v.pleine ? ' pleine' : '');
   vue.innerHTML = `<div class="page${opt.retour ? ' retour' : ''}${v.fixe ? ' avec-fixe' : ''}">${v.html}</div>`;
@@ -113,7 +116,7 @@ function dessineBarre(v) {
   const cloche = `<button class="rond" data-act="alertes" aria-label="Mes alertes${nb ? ` (${nb})` : ''}">${ic('cloche')}${nb ? `<span class="pastille">${nb}</span>` : ''}</button>`;
   barre.dataset.image = v.pleine ? '1' : '';
   if (v.racine) {
-    barre.innerHTML = `<img class="logo" src="${IMG.logo}" alt="" width="34" height="34"><span class="affiche marque">PPF <span>Tour</span></span><span class="vide"></span>${v.action || ''}${cloche}<button class="rond" data-go="profil" aria-label="Mon profil">${ic('profil')}</button>`;
+    barre.innerHTML = `<img class="logo" src="${IMG.logo}" alt="" width="34" height="34"><span class="affiche marque">PPF <span>Tour</span></span><button class="demo" data-act="demo" aria-label="Démo : en savoir plus">Démo</button><span class="vide"></span>${v.action || ''}${cloche}<button class="rond" data-go="profil" aria-label="Mon profil">${ic('profil')}</button>`;
   } else {
     barre.innerHTML = `<button class="rond" data-act="retour" aria-label="${v.fermer ? 'Fermer' : 'Retour'}">${ic(v.fermer ? 'fermer' : 'retour')}</button><h1 class="affiche">${esc(v.titre || '')}</h1>${v.action || ''}`;
   }
@@ -137,6 +140,11 @@ let tToast;
 function toast(msg, icone = 'ok') {
   const t = $('#toast'); t.innerHTML = `${ic(icone)}<span>${esc(msg)}</span>`; t.classList.add('ouvert');
   clearTimeout(tToast); tToast = setTimeout(() => t.classList.remove('ouvert'), 2800);
+}
+function copier(texte, ok) {
+  // Si la copie automatique est refusée, on montre le texte pour le copier à la main.
+  const non = () => feuille(`<h3 class="affiche">À copier</h3><p class="doux petit">La copie automatique n’est pas possible ici. Sélectionnez le texte puis copiez-le.</p><div class="champ"><label class="sr" for="acopier">Texte à copier</label><textarea id="acopier" readonly rows="4">${esc(texte)}</textarea></div><button class="btn2" data-act="ferme">Fermer</button>`);
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(() => { fermeFeuille(); toast(ok); }, non); else non(); } catch (e) { non(); }
 }
 let dernierFocus = null;
 function feuille(html) {
@@ -279,7 +287,7 @@ function billetHtml(b, opt = {}) {
     <div class="face">
       <div class="tricolore"></div>
       <div class="haut">
-        <div class="tete"><img src="${IMG.logo}" alt="" width="30" height="30"><span class="etiq">${esc(e.niveau)}</span></div>
+        <div class="tete"><img src="${IMG.logo}" alt="" width="30" height="30"><span class="etiq">${esc(e.niveau)}</span><span class="etiq demo-b">Démo</span></div>
         <h3 class="affiche">${esc(e.ville)}</h3>
         <dl class="infos">
           <div><dt class="etiq">Date</dt><dd>${quand(e)}</dd></div>
@@ -301,6 +309,7 @@ function billetHtml(b, opt = {}) {
         <li>Une annulation à moins de 7 jours de l’étape n’est pas remboursée.</li>
         <li>Pour modifier votre équipe : ${esc(CONTACT.inscriptions)}</li>
         <li>En vous inscrivant, vous acceptez d’être filmé pour la Web TV PPF.</li>
+        <li>Billet de démonstration : il ne vaut pas inscription.</li>
       </ul>
     </div>
   </div></div>`;
@@ -354,8 +363,8 @@ VUES.accueil = () => {
   </section>
 
   <section class="section">
-    <header><h2 class="affiche">Web TV</h2><a href="#" data-go="webtv">Tous les replays ${ic('suite', 's')}</a></header>
-    <div class="defile">${VIDEOS.slice(0, 5).map(carteVideo).join('')}</div>
+    <header><h2 class="affiche">Web TV</h2>${fleches('les replays')}</header>
+    <div class="defile" tabindex="0" role="group" aria-label="Replays de la Web TV">${VIDEOS.slice(0, 5).map(carteVideo).join('')}<button class="tout" data-go="webtv"><span>Tous les replays</span>${ic('suite')}</button></div>
   </section>
 
   <section class="section">
@@ -369,8 +378,8 @@ VUES.accueil = () => {
   </section>
 
   <section class="section">
-    <header><h2 class="affiche">Boutique officielle</h2><a href="#" data-go="boutique">Tout voir ${ic('suite', 's')}</a></header>
-    <div class="defile">${PRODUITS.slice(0, 5).map(carteProduit).join('')}</div>
+    <header><h2 class="affiche">Boutique officielle</h2>${fleches('les articles')}</header>
+    <div class="defile" tabindex="0" role="group" aria-label="Articles de la boutique">${PRODUITS.slice(0, 5).map(carteProduit).join('')}<button class="tout" data-go="boutique"><span>Toute la boutique</span>${ic('suite')}</button></div>
   </section>
 
   <section class="section">
@@ -385,6 +394,8 @@ VUES.accueil = () => {
   return { html, racine: true, onglet: 'accueil', pleine: true, apres: r0 => monteOrbite($('#hero', r0)) };
 };
 
+const fleches = quoi => `<div class="fleches"><button data-act="defile" data-arg="-1" aria-label="Voir ${quoi} précédents">${ic('retour', 's')}</button><button data-act="defile" data-arg="1" aria-label="Voir ${quoi} suivants">${ic('suite', 's')}</button></div>`;
+const glisseListe = (d, sens) => { const pas = d.firstElementChild ? d.firstElementChild.getBoundingClientRect().width + 12 : 200; d.scrollBy({ left: sens * pas, behavior: calme ? 'auto' : 'smooth' }); };
 const carteVideo = (v) => `<a class="video" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener"><span class="vig" style="background-image:url(${IMG.yt[v.id] || ''})"><span class="lire">${ic('lire')}</span></span><span><b>${esc(v.titre)}</b><span>${esc(v.sous)}</span><span class="puce ${v.circuit}" style="margin-top:6px">${CIRCUITS[v.circuit].nom}</span></span></a>`;
 const carteProduit = p => `<button class="produit" data-act="produit" data-arg="${p.id}"><span class="photo" style="background-image:url(${IMG.prod[p.id] || ''})"></span><span><b>${esc(p.nom)}</b><span>${euros(p.prix)}</span></span></button>`;
 const carteActu = (a, i) => `<button class="actu" data-act="actu" data-arg="${ACTUS.indexOf(a)}"><span class="etiq">${cap(F({ day: 'numeric', month: 'long', year: 'numeric' }).format(jour(a.date)))}</span><h3>${esc(a.titre)}</h3><p>${esc(a.texte)}</p></button>`;
@@ -544,6 +555,7 @@ VUES.confirme = num => {
   const b = etat.inscriptions.find(i => i.numero === num); if (!b) return VUES.billets();
   const e = parId(b.etape);
   const html = `<div class="succes" style="margin-top:8px"><span class="ok-rond">${ic('ok')}</span><h2 class="affiche">C’est inscrit</h2><p class="doux" style="max-width:30ch">Rendez-vous ${quand(e).toLowerCase()}. Votre billet reste disponible dans l’onglet Billets.</p></div>
+    <p class="note" style="margin-top:14px">${ic('info', 's')}<span>Inscription de démonstration : elle n’est pas transmise à PPF et ne réserve aucune place.</span></p>
     <div style="margin-top:18px">${billetHtml(b, { arrive: true })}</div>
     <div class="bloc rangee" style="margin-top:22px"><button class="btn2" data-act="agenda" data-arg="${e.id}">${ic('agenda', 's')}Ajouter à l’agenda</button><button class="btn2" data-act="partage" data-arg="${e.id}">${ic('partage', 's')}Prévenir l’équipe</button></div>`;
   return { html, titre: 'Inscription validée', fermer: true, sansOnglets: true, fixe: `<button class="btn clair large" data-go="billets" data-racine="1">Voir mes billets</button>`, apres: monteBillet };
@@ -683,7 +695,7 @@ VUES.profil = () => {
       ${champ('p-tel', 'Téléphone', p.tel || '', 'type="tel" autocomplete="tel"')}
     </form>
     <div class="bloc" style="margin-top:22px;display:grid;gap:10px"><div class="stries"></div><button class="btn2 danger" data-act="efface">${ic('poubelle', 's')}Effacer mes données de démonstration</button></div>`;
-  return { html, titre: 'Mon profil', onglet: 'plus', fixe: `<button class="btn large" data-act="profil">Enregistrer</button>` };
+  return { html, titre: 'Mon profil', onglet: 'plus', fixe: `<button class="btn large" data-act="profil">Enregistrer</button>`, apres: r => { $('#fp', r).addEventListener('input', () => ACT.profil(true)); } };
 };
 
 /* ---------- actions */
@@ -702,16 +714,35 @@ const ACT = {
   alerte(id) { const i = etat.alertes.indexOf(id); if (i < 0) { etat.alertes.push(id); toast('Vous serez prévenu à l’ouverture des inscriptions'); } else { etat.alertes.splice(i, 1); toast('Alerte retirée', 'info'); } sauve(); rendre({ y: vue.scrollTop, silence: true }); },
   attente(id) { const i = etat.attente.indexOf(id); if (i < 0) { etat.attente.push(id); toast('Vous êtes sur la liste d’attente'); } else { etat.attente.splice(i, 1); toast('Vous avez quitté la liste d’attente', 'info'); } sauve(); rendre({ y: vue.scrollTop, silence: true }); },
   agenda(id) {
-    const e = parId(id), d = s => s.replace(/-/g, ''), fin = new Date(jour(e.fin).getTime() + 864e5), f2 = `${fin.getFullYear()}${String(fin.getMonth() + 1).padStart(2, '0')}${String(fin.getDate()).padStart(2, '0')}`;
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PPF Tour//Prototype//FR', 'BEGIN:VEVENT', `UID:${e.id}@ppf-tour`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${d(e.debut)}`, `DTEND;VALUE=DATE:${f2}`, `SUMMARY:${e.titre}`, `LOCATION:${(e.lieu || e.ville).replace(/,/g, '\\,')}`, `DESCRIPTION:${e.niveau} - ${e.format}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `ppf-${e.id}.ics`; document.body.appendChild(a); a.click(); a.remove(); toast('Fichier d’agenda téléchargé'); } catch (er) { toast('Téléchargement impossible dans cet aperçu', 'info'); }
+    const e = parId(id), d = x => x.replace(/-/g, '');
+    const g = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.titre)}&dates=${d(e.debut)}/${lendemain(e.fin)}&location=${encodeURIComponent(e.lieu || e.ville)}&details=${encodeURIComponent(e.niveau + ' · ' + e.format)}`;
+    feuille(`<h3 class="affiche">Ajouter à l’agenda</h3><p class="doux"><strong style="color:var(--blanc)">${esc(e.titre)}</strong><br>${quand(e)} · ${esc(e.lieu || e.ville)}</p>
+      <a class="btn2" href="${g}" target="_blank" rel="noopener">Ouvrir dans Google Agenda ${ic('externe', 's')}</a>
+      ${cadre ? '' : `<button class="btn2" data-act="ics" data-arg="${e.id}">Fichier pour Apple Calendrier ou Outlook</button>`}
+      <button class="btn2" data-act="copie" data-arg="${e.id}">Copier la date et le lieu</button>
+      <button class="btn2" data-act="ferme">Fermer</button>`);
   },
+  ics(id) {
+    const e = parId(id), d = x => x.replace(/-/g, '');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PPF Tour//Prototype//FR', 'BEGIN:VEVENT', `UID:${e.id}@ppf-tour`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${d(e.debut)}`, `DTEND;VALUE=DATE:${lendemain(e.fin)}`, `SUMMARY:${e.titre}`, `LOCATION:${(e.lieu || e.ville).replace(/,/g, '\\,')}`, `DESCRIPTION:${e.niveau} - ${e.format}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = `ppf-${e.id}.ics`; document.body.appendChild(a); a.click(); a.remove(); fermeFeuille(); toast('Fichier d’agenda téléchargé'); } catch (er) { toast('Téléchargement impossible ici', 'info'); }
+  },
+  copie(id) { const e = parId(id); copier(`${e.titre}\n${quand(e)}\n${e.lieu || e.ville}`, 'Date et lieu copiés'); },
   partage(id) {
     const e = parId(id), t = `${e.titre}, ${quand(e).toLowerCase()} (${e.lieu || e.ville}). Inscriptions sur petanquefrancaise.com`;
-    if (navigator.share) navigator.share({ title: e.titre, text: t }).catch(() => {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Texte copié, prêt à coller'), () => toast('Copie impossible dans cet aperçu', 'info'));
-    else toast('Partage indisponible dans cet aperçu', 'info');
+    if (!cadre && navigator.share) navigator.share({ title: e.titre, text: t }).catch(er => { if (!er || er.name !== 'AbortError') copier(t, 'Texte copié, prêt à coller'); });
+    else copier(t, 'Texte copié, prêt à coller');
   },
+  demo() {
+    feuille(`<span class="etiq">Prototype</span><h3 class="affiche">Une démonstration</h3>
+      <ul class="prose" style="display:grid;gap:10px;font-size:14px">
+        <li>Calendrier 2026, classements, règlement, boutique et clubs sont repris du site PPF.</li>
+        <li>Les étapes marquées « Exemple » et le tarif de 30 € sont là pour montrer le parcours.</li>
+        <li>Les inscriptions restent sur cet appareil : rien n’est transmis à PPF, aucune place n’est réservée.</li>
+        <li>Le paiement est simulé. Aucune carte n’est demandée.</li>
+      </ul><button class="btn2" data-act="ferme">Fermer</button>`);
+  },
+  defile(sens, bouton) { const d = bouton.closest('.section').querySelector('.defile'); if (d) glisseListe(d, +sens); },
   exemple() {
     const b = etat.brouillon; if (!b) return;
     const ex = [['Camille', 'Roux', '02612345'], ['Sacha', 'Morel', '02612346'], ['Dominique', 'Faure', '02612347']];
@@ -757,7 +788,7 @@ const ACT = {
   mene(arg) { const [c, p] = arg.split(':'), deja = etat.score.menes.filter(m => m.c === c).reduce((a, m) => a + m.p, 0); etat.score.menes.push({ c, p: Math.min(+p, 13 - deja) }); sauve(); rendre({ y: vue.scrollTop, silence: true }); const s = $('#score-' + c); if (s) s.classList.add('saut'); },
   defaire() { etat.score.menes.pop(); sauve(); rendre({ y: vue.scrollTop, silence: true }); },
   nouvelle() { etat.score.menes = []; sauve(); rendre({ silence: true }); toast('Nouvelle partie, 0 à 0'); },
-  profil() { const v = id => document.getElementById(id).value.trim(); etat.profil = { prenom: v('p-prenom'), nom: v('p-nom'), licence: v('p-licence'), club: v('p-club'), mail: v('p-mail'), tel: v('p-tel') }; sauve(); toast('Profil enregistré'); },
+  profil(discret) { const v = id => document.getElementById(id).value.trim(); etat.profil = { prenom: v('p-prenom'), nom: v('p-nom'), licence: v('p-licence'), club: v('p-club'), mail: v('p-mail'), tel: v('p-tel') }; sauve(); if (discret !== true) toast('Profil enregistré'); },
   efface() { Object.assign(etat, { profil: {}, inscriptions: [], panier: [], alertes: [], attente: [], prises: {}, brouillon: null, score: { nous: 'Nous', eux: 'Eux', menes: [] } }); sauve(); rendre({ silence: true }); toast('Données de démonstration effacées'); },
 };
 
@@ -765,13 +796,28 @@ document.addEventListener('click', ev => {
   const go = ev.target.closest('[data-go]');
   if (go) { ev.preventDefault(); if (go.dataset.ferme || $('#feuille').classList.contains('ouvert')) fermeFeuille(); return aller(go.dataset.go, { racine: !!go.dataset.racine }); }
   const a = ev.target.closest('[data-act]');
-  if (a && !a.disabled) { ev.preventDefault(); const f = ACT[a.dataset.act]; if (f) f(a.dataset.arg); }
+  if (a && !a.disabled) { ev.preventDefault(); const f = ACT[a.dataset.act]; if (f) f(a.dataset.arg, a); }
+});
+
+document.addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'f') ACT.suivant(); else if (ev.target.id === 'fp') ACT.profil(); });
+document.addEventListener('keydown', ev => {
+  const d = ev.target.closest && ev.target.closest('.defile');
+  if (d && ev.target === d && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); glisseListe(d, ev.key === 'ArrowLeft' ? -1 : 1); }
 });
 
 /* ---------- démarrage */
 const pl = $('#pitchLogo'); if (pl) pl.src = IMG.logo;
-const h = (location.hash || '').replace(/^#\//, '');
-courante = h && VUES[h.split('/')[0]] ? h : 'accueil';
-rendre({ silence: true });
-window.addEventListener('hashchange', () => { const r = (location.hash || '').replace(/^#\//, ''); if (r && r !== courante && VUES[r.split('/')[0]]) aller(r); });
+const RACINES = ONGLETS.map(o => o[0]);
+const lisHash = () => { let r = ''; try { r = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')); } catch (e) { /* adresse illisible */ } return r && VUES[r.split('/')[0]] ? r : ''; };
+function demarre(d) {
+  if (d && d.etat) Object.assign(etat, d.etat);
+  const r = d && typeof d.route === 'string' && VUES[d.route.split('/')[0]] ? d.route : '';
+  courante = r || lisHash() || 'accueil';
+  rendre({ silence: true });
+}
+// Si la page est rechargée par une nouvelle version, on reprend là où l'on en était.
+const hot = window.claude && window.claude.hot;
+try { if (hot && hot.snapshot) hot.snapshot(() => ({ etat, route: courante })); } catch (e) { /* sans reprise */ }
+if (hot && hot.ready) hot.ready(demarre); else demarre((hot && hot.data) || {});
+window.addEventListener('hashchange', () => { const r = lisHash(); if (r && r !== courante) aller(r, { racine: RACINES.includes(r) }); });
 })();
