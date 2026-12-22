@@ -12,7 +12,8 @@ const dossier = (d) => Object.fromEntries(readdirSync(join(racine, 'assets', 'im
 
 const IMG = { yt: dossier('yt'), prod: dossier('prod') };
 for (const n of ['logo', 'tour', 'or', 'podium', 'macro', 'etape1', 'etape2']) IMG[n] = img(`${n}.webp`);
-const ORBITE = Object.values(dossier('orbite'));
+// un tableau, pas un objet : les clés « 10 », « 11 »… d'un objet passent avant « 00 », « 01 »…
+const ORBITE = readdirSync(join(racine, 'assets', 'img', 'orbite')).filter(f => f.endsWith('.webp')).sort().map(f => img('orbite', f));
 const FRANCE = JSON.parse(lis('assets', 'geo', 'france.json'));
 
 const css = lis('src', 'styles.css').replace('__FONT_NORMAL__', uri('font/woff2', 'assets', 'fonts', 'archivo-normal.woff2'));

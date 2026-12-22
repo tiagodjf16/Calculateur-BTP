@@ -167,7 +167,7 @@ function monteOrbite(zone) {
   let vivant = true, vit = 0, raf = 0, dernier = -1;
   const mod = i => ((Math.round(i) % N) + N) % N;
   // la boule roule aussi quand on fait défiler la page
-  const ici = () => orbite.pos + (calme ? 0 : vue.scrollTop / 20);
+  const ici = () => orbite.pos + (calme ? 0 : vue.scrollTop * N / 800);
   function charge(i) {
     if (orbite.imgs[i]) return orbite.imgs[i];
     const im = new Image(); im.decoding = 'async';
@@ -177,7 +177,8 @@ function monteOrbite(zone) {
   function dessine(force) {
     const i = mod(ici()); if (i === dernier && !force) return;
     let im = charge(i);
-    if (!im.pret) { for (let k = 1; k < N / 2; k++) { const a = orbite.imgs[mod(i + k)], b = orbite.imgs[mod(i - k)]; if (a && a.pret) { im = a; break; } if (b && b.pret) { im = b; break; } } }
+    // vue pas encore décodée : on garde celle qui est affichée ; au tout premier dessin, la plus proche déjà prête
+    if (!im.pret && dernier < 0) { for (let k = 1; k < N / 2; k++) { const a = orbite.imgs[mod(i + k)], b = orbite.imgs[mod(i - k)]; if (a && a.pret) { im = a; break; } if (b && b.pret) { im = b; break; } } }
     if (im.pret) { ctx.drawImage(im, 0, 0, cv.width, cv.height); dernier = i; }
   }
   // chargement progressif : la vue courante d'abord, puis de proche en proche
@@ -200,7 +201,7 @@ function monteOrbite(zone) {
   cv.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { orbite.pos += e.key === 'ArrowLeft' ? -1 : 1; dessine(); e.preventDefault(); } });
   // à l'ouverture, la boule finit de rouler puis se pose
   if (!calme && !orbite.vu) {
-    orbite.vu = true; const t0 = performance.now(), d = 2800, de = -14; orbite.pos = de;
+    orbite.vu = true; const t0 = performance.now(), d = 2800, de = -N * 0.35; orbite.pos = de;
     (function intro(now) { if (!vivant || glisse) return; const u = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - u, 3); orbite.pos = de * (1 - e); dessine(); if (u < 1) raf = requestAnimationFrame(intro); })(t0);
   }
   const roule = () => { if (vue.scrollTop < zone.offsetHeight) dessine(); };
