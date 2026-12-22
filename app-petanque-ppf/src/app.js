@@ -343,7 +343,7 @@ VUES.accueil = () => {
   const html = `
   <section class="hero" id="hero" aria-label="Une boule de compétition à faire tourner">
     <canvas width="720" height="900" tabindex="0" role="img" aria-label="Boule de pétanque en acier carbone noir, stries fines et poids gravé, posée contre un but en buis. Flèches gauche et droite pour la faire tourner."></canvas>
-    <span class="geste${etat.geste ? ' vu' : ''}">${ic('tourne', 's')} Faites tourner la boule</span>
+    ${ORBITE.length > 1 ? `<span class="geste${etat.geste ? ' vu' : ''}">${ic('tourne', 's')} Faites tourner la boule</span>` : ''}
     <div class="texte">
       <span class="etat ouvert"><i></i>Inscriptions ouvertes${ju > 0 ? ` · J-${ju}` : ''}</span>
       <h2 class="affiche">${esc(une.ville)}</h2>
@@ -643,7 +643,7 @@ VUES.resultats = () => {
 };
 
 VUES.webtv = () => {
-  const html = `<div class="bloc" style="margin-top:8px"><a class="finale" href="${CHAINE}" target="_blank" rel="noopener" style="margin:0;width:100%;background-image:url(${IMG.macro});background-size:auto 132%;background-position:right -34px center;min-height:176px"><span class="etiq" style="color:var(--bleu-vif)">Chaîne YouTube PPF Pétanque</span><h3 class="affiche">Suivre les directs</h3><span class="petit doux">Les carrés d’honneur des étapes, commentés.</span></a></div>
+  const html = `<div class="bloc" style="margin-top:8px"><a class="finale" href="${CHAINE}" target="_blank" rel="noopener" style="margin:0;width:100%;background-image:url(${IMG.macro});background-size:auto 138%;background-position:right -86px center;min-height:176px"><span class="etiq" style="color:var(--bleu-vif)">Chaîne YouTube</span><h3 class="affiche">Suivre les directs</h3><span class="petit doux">Les carrés d’honneur des étapes, commentés.</span></a></div>
     <div class="section"><header><h2 class="affiche">Derniers replays</h2></header><div class="videos">${VIDEOS.map(carteVideo).join('')}</div></div>`;
   return { html, titre: 'Web TV', onglet: 'plus' };
 };
