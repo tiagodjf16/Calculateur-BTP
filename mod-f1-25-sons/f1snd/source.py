@@ -59,9 +59,14 @@ def _affiner(x, marks, span=0.012, steps=9):
     return np.array(m)
 
 
-def analyser(x, rpm_min=5200.0, rpm_max=13800.0, conf_min=3.0, pente_min=250.0, min_cycles=8, verbose=True):
-    """x : signal mono 48 kHz. Renvoie (series, t, rpm, conf)."""
-    t, rpm, conf = track_rpm(x, rpm_min=rpm_min, rpm_max=rpm_max)
+def analyser(x, rpm_min=5200.0, rpm_max=13800.0, conf_min=3.0, pente_charge=-200.0, pente_lacher=-600.0,
+             min_cycles=8, verbose=True, suivi=None):
+    """x : signal mono 48 kHz. Renvoie (series, t, rpm, conf).
+
+    En charge : regime qui monte, qui reste stable ou qui baisse tres lentement
+    (pleine charge en ligne droite). Au lacher : regime qui chute vite (freinage).
+    Entre les deux, on ne sait pas : ces passages ne sont pas utilises."""
+    t, rpm, conf = suivi if suivi is not None else track_rpm(x, rpm_min=rpm_min, rpm_max=rpm_max)
     lr = np.log(rpm)
     saut = np.abs(np.diff(lr, prepend=lr[0])) > 0.03           # changement de rapport (ou erreur)
     ok = conf >= conf_min
@@ -83,13 +88,13 @@ def analyser(x, rpm_min=5200.0, rpm_max=13800.0, conf_min=3.0, pente_min=250.0, 
             pente = uniform_filter1d(pente, size=9, mode='nearest')
             tt = t[seg]
             # decoupe en morceaux de meme signe de pente
-            cls = np.where(pente > pente_min, 1, np.where(pente < -pente_min, -1, 0))
+            cls = np.where(pente >= pente_charge, 1, np.where(pente <= pente_lacher, -1, 0))
             a = 0
             while a < len(cls):
                 b = a + 1
                 while b < len(cls) and cls[b] == cls[a]:
                     b += 1
-                if cls[a] != 0 and b - a >= 8:
+                if cls[a] != 0 and b - a >= 6:
                     s0, s1 = int(tt[a] * SR), int(tt[b - 1] * SR)
                     ns = np.arange(s0, s1)
                     fc = np.interp(ns / SR, tt[a:b], r[a:b]) / 120.0

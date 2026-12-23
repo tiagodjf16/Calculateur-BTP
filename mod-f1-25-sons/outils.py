@@ -80,6 +80,10 @@ def fabriquer(cible, enregistrement, out):
         sig = x[prise] if stereo else mono
         orig = t.pcm(ts.index).astype(np.float64)
         y, poids, info = S.construire_rampe(sig, series, ts.marks, ts.count, charge=ts.ascending, seed=10 + ts.index)
+        # mise a niveau globale (un enregistrement peut etre tres faible), puis enveloppe du jeu
+        z = poids > 0.5
+        if z.any():
+            y = y * np.sqrt((orig[z] ** 2).mean() / ((y[z] ** 2).mean() + 1e-9))
         y = G.match_level(y, orig)
         # la ou l'enregistrement n'a pas ce regime, on garde le son d'origine du jeu
         y = np.sqrt(poids) * y + np.sqrt(1 - poids) * orig
