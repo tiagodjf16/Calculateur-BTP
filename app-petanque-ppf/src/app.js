@@ -455,6 +455,8 @@ VUES.etapes = () => {
   let corps, apres = null;
   if (fEtapes.mode === 'carte') {
     const c = carte3d(liste); corps = c.html; apres = r => monteCarte(r, c.parVille);
+    const hors = [...new Set(liste.filter(e => !FRANCE.villes[VILLE_CARTE[e.ville] || e.ville]).map(e => e.ville))];
+    if (hors.length) corps += `<p class="petit doux bloc" style="margin-top:12px">Pas encore sur la carte, à retrouver dans la liste : ${esc(hors.join(', '))}.</p>`;
   } else {
     let mois = ''; corps = '';
     liste.forEach(e => { const m = cap(MOIS.format(jour(e.debut))); if (m !== mois) { corps += `${mois ? '</div>' : ''}<div class="mois"><h3 class="affiche">${m}</h3><div class="stries"></div></div><div class="liste">`; mois = m; } corps += carteEtape(e); });
@@ -463,11 +465,11 @@ VUES.etapes = () => {
   const nb = liste.length;
   const html = `<div class="entete">
       <h2 class="affiche">Étapes ${fEtapes.saison}</h2>
-      <div class="outils"><div class="segments" role="group" aria-label="Saison">${[...new Set(ETAPES.map(e => +e.debut.slice(0, 4)))].sort((a, b) => b - a).slice(0, 3).map(s => `<button data-act="saison" data-arg="${s}" aria-pressed="${s === fEtapes.saison}">${s > 2027 ? s : 'Saison ' + s}</button>`).join('')}</div>
+      <div class="outils"><div class="segments" role="group" aria-label="Saison">${[...new Set(ETAPES.map(e => +e.debut.slice(0, 4)))].sort((a, b) => b - a).slice(0, 3).map((s, _, l) => `<button data-act="saison" data-arg="${s}" aria-pressed="${s === fEtapes.saison}">${l.length > 2 ? s : 'Saison ' + s}</button>`).join('')}</div>
       <button class="btn2" data-act="mode" aria-label="${fEtapes.mode === 'liste' ? 'Voir la carte' : 'Voir la liste'}">${ic(fEtapes.mode === 'liste' ? 'carte' : 'liste')}${fEtapes.mode === 'liste' ? 'Carte' : 'Liste'}</button></div>
     </div>
     <div class="filtres" role="group" aria-label="Circuit">${[['T', 'Tous'], ['M', 'Masculin'], ['F', 'Féminin'], ['V', 'Vétérans']].map(([k, n]) => `<button data-act="circuit" data-arg="${k}" aria-pressed="${k === fEtapes.circuit}">${n}</button>`).join('')}</div>
-    ${fEtapes.saison === 2027 ? `<p class="note">${ic('info', 's')}<span>Les Vans et la Grande Finale sont repris du site PPF. Les étapes marquées « Exemple » montrent les autres états d’une inscription ; leurs dates sont indicatives.</span></p>` : `<p class="petit doux bloc" style="margin-top:14px">${nb} rendez-vous disputés. Touchez une étape pour ses résultats.</p>`}
+    ${fEtapes.saison === 2027 ? `<p class="note">${ic('info', 's')}<span>Les Vans et la Grande Finale sont repris du site PPF. Les étapes marquées « Exemple » montrent les autres états d’une inscription ; leurs dates sont indicatives.</span></p>` : fEtapes.saison > 2027 ? `<p class="petit doux bloc" style="margin-top:14px">${nb} rendez-vous annoncé${nb > 1 ? 's' : ''} pour ${fEtapes.saison}.</p>` : `<p class="petit doux bloc" style="margin-top:14px">${nb} rendez-vous disputés. Touchez une étape pour ses résultats.</p>`}
     ${corps}`;
   return { html, racine: true, onglet: 'etapes', apres };
 };
@@ -529,8 +531,8 @@ VUES.file = id => {
   const html = `<div class="salle">
     <span class="tourne" style="background-image:url(${IMG.tour})"></span>
     <span class="etiq">${esc(e.ville)} · file d’attente</span>
-    <div class="chiffre rang-file" id="rangFile" aria-live="polite">${rangFile}</div>
-    <h2 class="affiche" id="texteFile">équipes avant vous</h2>
+    <div class="chiffre rang-file" id="rangFile">${rangFile}</div>
+    <h2 class="affiche" id="texteFile" role="status">équipes avant vous</h2>
     <div class="avance"><i id="avanceFile"></i></div>
     <p class="doux" style="max-width:31ch">Beaucoup d’équipes s’inscrivent en même temps. Gardez cette page ouverte : à votre tour, une place vous est gardée 10 minutes.</p>
     <p class="note">${ic('info', 's')}<span>File simulée pour la démonstration. <button class="lien" style="min-height:0;display:inline" data-act="passeFile" data-arg="${e.id}">Passer</button></span></p>
@@ -939,6 +941,7 @@ function champsOrg(type, x, base) {
     const jauge = [
       { id: 'o-places', l: 'Nombre maximum d’équipes', v: x.places, n: 1, req: 1, min: 2, max: 5000, attrs: 'inputmode="numeric"', aide: 'Une fois ce nombre atteint, les inscriptions se ferment toutes seules.', duo: 1 },
       { id: 'o-tarif', l: 'Inscription par équipe (€)', v: x.tarif, n: 1, min: 0, max: 500, attrs: 'inputmode="decimal"' },
+      { id: 'o-ouverture', l: 'Ouverture des inscriptions', v: x.ouverture, attrs: 'type="date"', aide: 'Vide : ouvertes tout de suite. Avec une date à venir, les joueurs peuvent demander à être prévenus.', verif: (v, o) => (v && v >= (o.debut || x.debut) ? 'Avant le premier jour du tournoi' : '') },
       { id: 'o-file', t: 'bascule', l: 'File d’attente en cas d’affluence', v: x.file, aide: 'Les équipes entrent chacune leur tour, puis leur place est gardée 10 minutes le temps de payer.' },
       { id: 'o-deja', l: 'Équipes déjà inscrites (chiffre d’exemple)', v: x.deja || 0, n: 1, min: 0, max: 5000, attrs: 'inputmode="numeric"', aide: `Pour la démonstration : essayez un tournoi presque plein, ou complet.${ici ? ` S’y ajoutent les ${ici} inscrite${ici > 1 ? 's' : ''} depuis cet appareil.` : ''}`,
         verif: (v, o) => (o.places != null && (v || 0) + ici > o.places ? `Avec ${ici ? 'les inscriptions de cet appareil, ' : ''}cela dépasse le maximum de ${o.places}` : '') },
@@ -954,7 +957,6 @@ function champsOrg(type, x, base) {
       { id: 'o-format', t: 'select', l: 'Format', v: x.format || 'Triplette', o: paires(FORMATS), duo: 1 },
       { id: 'o-niveau', t: 'select', l: 'Niveau', v: x.niveau || 'National', o: paires(NIVEAUX) },
       ...jauge,
-      { id: 'o-ouverture', l: 'Ouverture des inscriptions', v: x.ouverture, attrs: 'type="date"', aide: 'Vide : ouvertes tout de suite. Sinon les joueurs peuvent demander à être prévenus.', verif: (v, o) => (v && o.debut && v >= o.debut ? 'Avant le premier jour du tournoi' : '') },
       { id: 'o-organisateur', l: 'Club organisateur', v: x.organisateur, attrs: 'maxlength="60" autocomplete="off"' },
       { id: 'o-texte', t: 'texte', l: 'Présentation', v: x.texte, attrs: 'maxlength="400" rows="4"' },
     ];
@@ -1072,7 +1074,7 @@ VUES.orgFiche = (type, id) => {
   const base = !neuf && (type === 'etape' ? !x.org : !!x.base), champs = champsOrg(type, x, base);
   let corps = '';
   for (let k = 0; k < champs.length; k++) corps += champs[k].duo ? `<div class="duo">${champOrg(champs[k])}${champOrg(champs[++k])}</div>` : champOrg(champs[k]);
-  const tete = base ? `<div class="bloc" style="margin:14px 0 16px"><span class="etiq">${type === 'etape' ? `${quand(x)} · ${esc(x.format)}` : esc(x.cat)}</span><h2 class="affiche titre-pas">${esc(type === 'etape' ? x.ville : x.nom)}</h2><p class="petit doux" style="margin-top:8px">${type === 'etape' ? 'Les dates et le lieu viennent du site PPF. Vous réglez ici les places et la file d’attente.' : 'La fiche vient de la boutique PPF. Vous réglez ici le prix et la mise en vente.'}</p></div>` : '<div style="height:14px"></div>';
+  const tete = base ? `<div class="bloc" style="margin:14px 0 16px"><span class="etiq">${type === 'etape' ? `${quand(x)} · ${esc(x.format)}` : esc(x.cat)}</span><h2 class="affiche titre-pas">${esc(type === 'etape' ? x.ville : x.nom)}</h2><p class="petit doux" style="margin-top:8px">${type === 'etape' ? 'Les dates et le lieu viennent du site PPF. Vous réglez ici les places, l’ouverture des inscriptions et la file d’attente.' : 'La fiche vient de la boutique PPF. Vous réglez ici le prix et la mise en vente.'}</p></div>` : '<div style="height:14px"></div>';
   const html = `${tete}<form class="form" id="fo" novalidate>${corps}</form>
     ${type === 'points' ? `<datalist id="o-joueurs">${[...new Set(Object.values(CLASSEMENTS).flatMap(c => c.lignes.map(l => l[1])).concat(o.points.map(p => p.nom)))].map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}
     ${type === 'etape' && !neuf ? `<div class="bloc" style="margin-top:18px"><button class="btn2" style="width:100%" data-go="orgInscrits/${x.id}">${ic('equipe', 's')}Voir les équipes inscrites</button></div>` : ''}
@@ -1123,9 +1125,9 @@ Object.assign(ACT, {
     const range = (liste, obj, cle = 'id') => { const k = liste.findIndex(y => y[cle] === obj[cle]); if (k < 0) liste.unshift(obj); else liste[k] = obj; };
     const lieu = idE => { const e = parId(idE); return e ? e.ville : ''; };
     if (type === 'etape') {
-      const jauge = { places: v.places, deja: v.deja || 0, file: v.file }; if (v.tarif != null) jauge.tarif = v.tarif;
+      const jauge = { places: v.places, deja: v.deja || 0, file: v.file, ouverture: v.ouverture || '' }; if (v.tarif != null) jauge.tarif = v.tarif;
       if (base) o.reglages[id] = jauge;
-      else range(o.etapes, { id: neuf ? idOrg() : id, circuits: v.circuits, ville: v.ville, dep: v.dep || '', titre: `PPF Tour ${v.debut.slice(0, 4)} : ${v.ville}`, niveau: v.niveau, format: v.format, debut: v.debut, fin: v.fin || v.debut, lieu: v.lieu, etat: 'ouvert', ouverture: v.ouverture || undefined, organisateur: v.organisateur || undefined, texte: v.texte || '', image: neuf ? (o.etapes.length % 2 ? 'etape1' : 'etape2') : x.image, tarif: 0, ...jauge });
+      else range(o.etapes, { id: neuf ? idOrg() : id, circuits: v.circuits, ville: v.ville, dep: v.dep || '', titre: `PPF Tour ${v.debut.slice(0, 4)} : ${v.ville}`, niveau: v.niveau, format: v.format, debut: v.debut, fin: v.fin || v.debut, lieu: v.lieu, etat: 'ouvert', organisateur: v.organisateur || undefined, texte: v.texte || '', image: neuf ? (o.etapes.length % 2 ? 'etape1' : 'etape2') : x.image, tarif: 0, ...jauge });
     }
     if (type === 'resultat') range(o.resultats, { id: neuf ? idOrg() : id, etape: v.etape, lieu: lieu(v.etape), phase: v.phase, a: v.a, b: v.b, sa: v.sa, sb: v.sb });
     if (type === 'points') { const pts = ([...BAREME, ['Bonus de fidélité', 1]].find(b => b[0] === v.motif) || [0, 0])[1]; range(o.points, { id: neuf ? idOrg() : id, circuit: v.circuit, nom: v.nom.replace(/\s+/g, ' '), club: v.club, etape: v.etape, lieu: lieu(v.etape), motif: v.motif, pts }); }
