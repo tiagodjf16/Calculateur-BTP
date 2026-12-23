@@ -1,0 +1,6 @@
+# Fichiers du jeu et sons : ne jamais les mettre dans le depot
+*.bdl
+*.wav
+*.zip
+__pycache__/
+sortie/
