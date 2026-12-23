@@ -239,7 +239,9 @@ else: C = (0, 0, R)
 boite('haut', (-0.10, 0.10, 0.60), C, 0.62, 0.46, 26 * K * float(E('LH', '1')), (1.0, 0.98, 0.96), 0.7)
 boite('bande_g', (-0.50, -0.22, 0.30), C, 0.16, 0.90, 40 * K * float(E('LG', '1')), (1.0, 0.99, 0.97), 0.5, sans_sol=True)
 boite('bande_d', (0.50, 0.42, 0.22), C, 0.10, 0.70, 70 * K * float(E('LB', '1')), BLEU, 0.5, sans_sol=True)
-boite('contre', (-0.30, 0.74, 0.26), C, 0.22, 0.50, 30 * K * float(E('LC', '1')), (1.0, 0.97, 0.93), 0.5, sans_sol=True)
+# Contre-jour rouge à gauche, liseré bleu à droite, lumière blanche au-dessus : les trois couleurs du logo PPF.
+ROUGE = (1.0, 0.03, 0.07)
+boite('contre', (float(E('CX', '-0.42')), float(E('CY', '0.62')), float(E('CZ', '0.24'))), C, float(E('CW', '0.2')), 0.62, 30 * K * float(E('LC', '1.3')), ROUGE if E('TRI', '1') != '0' else (1.0, 0.97, 0.93), 0.5, sans_sol=True)
 boite('face', (0.30, -1.0, 0.16), C, 0.9, 0.4, 0.5 * K * float(E('LF', '1')), (0.9, 0.94, 1.0))
 
 # ---------- appareil

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#09090b">
 <meta name="robots" content="noindex, nofollow">
 <title>PPF Tour – prototype d’application</title>
-<meta name="claude:search" content="Prototype d’application mobile pour le circuit de pétanque PPF Tour. On y parcourt le calendrier des étapes, une carte de France en relief et les classements, puis on s’inscrit à une étape en trois écrans pour recevoir un billet avec code QR ; tout est en démonstration, rien n’est transmis. Interface noire façon studio photo, boule de compétition en carbone noir modélisée en 3D que l’on fait tourner au doigt. Maquette d’appli de tournois de boules avec billetterie, résultats, boutique et marqueur de score.">
+<meta name="claude:search" content="Prototype d’application mobile pour le circuit de pétanque PPF Tour. On y parcourt le calendrier des étapes et les classements, puis on s’inscrit à une étape (file d’attente, place gardée, billet avec code QR) ; un espace organisateur règle tournois, scores et contenus. Tout est en démonstration, rien n’est transmis. Interface noire façon studio photo aux touches bleu, blanc et rouge, boule en carbone noir modélisée en 3D que l’on fait tourner au doigt. Maquette d’appli de tournois de boules avec billetterie, résultats et boutique.">
 <style>
 /*__CSS__*/
 </style>
@@ -20,6 +20,11 @@
   <symbol id="i-etapes" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></symbol>
   <symbol id="i-classement" viewBox="0 0 24 24"><path d="M4 20v-7h5v7M9.5 20V6h5v14M15 20v-9h5v9M3 20h18"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></symbol>
+  <symbol id="i-cadenas" viewBox="0 0 24 24"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3M6 11h12a1 1 0 0 1 1 1v7.500a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V12a1 1 0 0 1 1-1zM12 15v2"/></symbol>
+  <symbol id="i-horloge" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.500V12l3 2"/></symbol>
+  <symbol id="i-ajoute" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7.500h3L8.500 5h7L17 7.500h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1zM12 16a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400z"/></symbol>
+  <symbol id="i-copie" viewBox="0 0 24 24"><path d="M9 8.500h10a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1zM5 15.500H4.500A.500.500 0 0 1 4 15V5a1 1 0 0 1 1-1h10a.500.500 0 0 1 .500.500V5"/></symbol>
   <symbol id="i-retour" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-suite" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="i-fermer" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -63,6 +68,7 @@
       <li><b>Circuit</b> Calendrier des trois circuits, carte de France en relief, alertes d’ouverture.</li>
       <li><b>Classements</b> Masculin, féminin, vétérans, avec le détail des points de chaque joueur.</li>
       <li><b>Et aussi</b> Résultats, Web TV, boutique, actualités, règlement, clubs, marqueur de score.</li>
+      <li><b>Organisateur</b> Tournois et nombre maximum d’équipes, file d’attente, inscriptions, scores, classement, vidéos, actualités, boutique.</li>
     </ul>
     <p class="note">Maquette de démonstration : rien n’est envoyé à PPF, aucun paiement n’est réalisé. Sur l’accueil, faites tourner la boule du bout du doigt.</p>
   </aside>

@@ -1,5 +1,7 @@
 /* Données du prototype. Tout vient du site petanquefrancaise.com (relevé le 22 décembre 2026),
-   sauf les entrées marquées `exemple: true`, ajoutées pour montrer les différents états d'une étape. */
+   sauf les entrées marquées `exemple: true`, ajoutées pour montrer les différents états d'une étape,
+   et les nombres de places (`places`, `restantes`), qui sont des chiffres d'exemple.
+   `places` : nombre maximum d'équipes. `file` : file d'attente en cas d'affluence. */
 
 const CIRCUITS = {
   M: { nom: 'Masculin', court: 'Masc.' },
@@ -21,7 +23,7 @@ const ETAPES_2027 = [
   {
     id: 'lv27', circuits: ['M'], ville: 'Les Vans', dep: 'Ardèche',
     titre: 'PPF Tour 2027 : Les Vans', niveau: 'National Open Top 1000', format: 'Triplette',
-    debut: '2027-05-15', fin: '2027-05-15', lieu: 'Les Armas, 07140 Les Vans', etat: 'ouvert', restantes: 100, image: 'etape1',
+    debut: '2027-05-15', fin: '2027-05-15', lieu: 'Les Armas, 07140 Les Vans', etat: 'ouvert', restantes: 100, places: 600, file: true, image: 'etape1',
     organisateur: 'Joyeux Pétanqueurs Vanséens', tarif: 30,
     texte: 'Première étape ouverte de la saison 2027. Concours national ouvert à tous les licenciés des fédérations membres de la FIPJP, sans invitation.',
   },
